@@ -13,6 +13,8 @@
 #include <thread>
 
 #include "../Core/ActivityManager.h"
+#include "../Core/LiveActivityProtocol.h"
+#include "../Core/LiveActivityServer.h"
 #include "../Diagnostics/DiagnosticsExport.h"
 #include "../Diagnostics/Logger.h"
 #include "../SettingsBackup.h"
@@ -908,6 +910,124 @@ void TestActivityEngine() {
     CHECK(shared.Size() == 3);
 }
 
+// ── Live Activities API ──────────────────────────────────────────────────────
+void TestLiveProtocol() {
+    printf("live activities: protocol\n");
+    ActivityManager e;
+    LiveActivities::RegisterDefaultPriorities(e);
+    bool changed = false;
+    auto send = [&](const std::string& m, double now = 1.0) { return LiveActivities::HandleMessage(m, e, now, &changed); };
+
+    CHECK(send("{\"op\":\"ping\"}") == "{\"ok\":true}");
+    CHECK(send("{\"op\":\"create\",\"id\":\"build-001\",\"type\":\"progress\",\"title\":\"Building application\","
+               "\"subtitle\":\"Release configuration\",\"progress\":67,\"priority\":2,\"persistent\":true}") == "{\"ok\":true}");
+    CHECK(changed);
+    auto all = e.All();
+    CHECK(all.size() == 1 && all[0].id == "ext:build-001" && all[0].progress == 67 && all[0].title == "Building application");
+    CHECK(e.PriorityOf(all[0].type) == LiveActivities::EnginePriorityForLevel(2));
+    CHECK(send("{\"op\":\"update\",\"id\":\"build-001\",\"progress\":80}") == "{\"ok\":true}");
+    all = e.All();
+    CHECK(all[0].progress == 80 && all[0].subtitle == "Release configuration");  // unspecified fields kept
+    CHECK(send("{\"op\":\"complete\",\"id\":\"build-001\"}") == "{\"ok\":true}");
+    CHECK(e.Size() == 0);
+    CHECK(send("{\"op\":\"complete\",\"id\":\"build-001\"}").find("no such activity") != std::string::npos);
+    CHECK(send("{\"op\":\"update\",\"id\":\"nope\",\"progress\":1}").find("no such activity") != std::string::npos);
+
+    // Transient alert with TTL.
+    CHECK(send("{\"op\":\"create\",\"id\":\"toast\",\"title\":\"Done\",\"persistent\":false,\"ttl_seconds\":5}", 10.0) == "{\"ok\":true}");
+    CHECK(e.Ranked(14.0).size() == 1 && e.Ranked(16.0).empty());
+
+    // Validation.
+    for (const char* bad : {
+             "not json", "[]", "{\"op\":\"explode\",\"id\":\"a\"}", "{\"op\":\"create\",\"id\":\"a\"}",
+             "{\"op\":\"create\",\"id\":\"bad id\",\"title\":\"x\"}", "{\"op\":\"create\",\"id\":\"a\",\"title\":\"x\",\"progress\":101}",
+             "{\"op\":\"create\",\"id\":\"a\",\"title\":\"x\",\"priority\":7}", "{\"op\":\"create\",\"id\":\"a\",\"title\":\"x\",\"priority\":1.5}",
+             "{\"op\":\"create\",\"id\":\"a\",\"title\":\"x\",\"persistent\":\"yes\"}", "{\"op\":\"create\",\"id\":\"a\",\"title\":\"x\",\"colour\":\"red\"}",
+             "{\"op\":\"create\",\"id\":\"a\",\"title\":\"line\\nbreak\"}", "{\"op\":\"create\",\"id\":\"a\",\"title\":\"x\",\"ttl_seconds\":99999}"}) {
+        CHECK(send(bad).find("\"ok\":false") != std::string::npos);
+    }
+    CHECK(send("{\"op\":\"create\",\"id\":\"a\",\"title\":\"" + std::string(81, 'x') + "\"}").find("\"ok\":false") != std::string::npos);
+    CHECK(send("{\"op\":\"create\",\"id\":\"" + std::string(65, 'a') + "\",\"title\":\"x\"}").find("\"ok\":false") != std::string::npos);
+    CHECK(send("{\"op\":\"create\",\"id\":\"utf\",\"title\":\"Caf\xc3\xa9 \xe2\x9c\x93\"}") == "{\"ok\":true}");  // UTF-8 ok
+    // Cannot touch built-ins: ids are namespaced.
+    e.Sync({{1, "media", 0, Lifetime::Persistent, 0}}, 1.0);
+    CHECK(send("{\"op\":\"cancel\",\"id\":\"media\"}").find("no such activity") != std::string::npos);
+    CHECK(e.Size() == 2);
+
+    // Limit of 16 external activities.
+    for (int i = 0; i < 20; ++i) send("{\"op\":\"create\",\"id\":\"n" + std::to_string(i) + "\",\"title\":\"t\"}");
+    size_t external = 0;
+    for (const auto& a : e.All()) external += a.origin == Activities::Origin::Posted;
+    CHECK(external == 16);
+    CHECK(send("{\"op\":\"create\",\"id\":\"n0\",\"title\":\"replace\"}") == "{\"ok\":true}");  // replacing is allowed at the limit
+}
+
+std::string PipeCall(HANDLE pipe, const std::string& msg) {
+    DWORD n = 0;
+    if (!WriteFile(pipe, msg.data(), (DWORD)msg.size(), &n, nullptr)) return "<write failed>";
+    char buf[1024];
+    if (!ReadFile(pipe, buf, sizeof(buf), &n, nullptr)) return "<read failed>";
+    return std::string(buf, n);
+}
+
+HANDLE PipeConnect() {
+    HANDLE h = CreateFileW(LiveActivityServer::PipeName().c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        DWORD mode = PIPE_READMODE_MESSAGE;
+        SetNamedPipeHandleState(h, &mode, nullptr, nullptr);
+    }
+    return h;
+}
+
+void TestLiveServer() {
+    printf("live activities: named pipe server\n");
+    ActivityManager engine;
+    std::atomic<int> changes{0};
+    CHECK(LiveActivityServer::Start(&engine, [&] { ++changes; }));
+    CHECK(LiveActivityServer::PipeName().find(L"\\\\.\\pipe\\DynamicIslandForWindows.LiveActivities.") == 0);
+
+    HANDLE p = PipeConnect();
+    CHECK(p != INVALID_HANDLE_VALUE);
+    if (p != INVALID_HANDLE_VALUE) {
+        CHECK(PipeCall(p, "{\"op\":\"ping\"}") == "{\"ok\":true}");
+        CHECK(PipeCall(p, "{\"op\":\"create\",\"id\":\"job\",\"title\":\"Copying files\",\"progress\":10}") == "{\"ok\":true}");
+        CHECK(engine.Size() == 1 && changes.load() >= 1);
+        CHECK(PipeCall(p, "{\"op\":\"bad\"}").find("\"ok\":false") != std::string::npos);
+        // Oversized message is rejected, connection stays usable.
+        CHECK(PipeCall(p, std::string(9000, ' ')).find("too large") != std::string::npos);
+        CHECK(PipeCall(p, "{\"op\":\"ping\"}") == "{\"ok\":true}");
+
+        // A second client is refused while one is connected.
+        HANDLE second = CreateFileW(LiveActivityServer::PipeName().c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(second == INVALID_HANDLE_VALUE && GetLastError() == ERROR_PIPE_BUSY);
+        if (second != INVALID_HANDLE_VALUE) CloseHandle(second);
+
+        // Rate limit: 30 requests at once, some must be refused.
+        int limited = 0;
+        for (int i = 0; i < 30; ++i) limited += PipeCall(p, "{\"op\":\"ping\"}").find("rate limit") != std::string::npos;
+        CHECK(limited >= 5);
+        CloseHandle(p);
+    }
+    // The same pipe instance serves the next client.
+    Sleep(1100);  // leave the rate-limit window
+    HANDLE p2 = INVALID_HANDLE_VALUE;
+    for (int i = 0; i < 50 && p2 == INVALID_HANDLE_VALUE; ++i) {
+        p2 = PipeConnect();
+        if (p2 == INVALID_HANDLE_VALUE) Sleep(20);
+    }
+    CHECK(p2 != INVALID_HANDLE_VALUE);
+    if (p2 != INVALID_HANDLE_VALUE) {
+        CHECK(PipeCall(p2, "{\"op\":\"complete\",\"id\":\"job\"}") == "{\"ok\":true}");
+        CHECK(engine.Size() == 0);
+    }
+    // Stop returns promptly even with a client still connected.
+    const ULONGLONG t0 = GetTickCount64();
+    LiveActivityServer::Stop();
+    CHECK(GetTickCount64() - t0 < 3000);
+    CHECK(!LiveActivityServer::IsRunning());
+    if (p2 != INVALID_HANDLE_VALUE) CloseHandle(p2);
+}
+
 // ── Diagnostics ──────────────────────────────────────────────────────────────
 void TestLoggerAndExport() {
     printf("diagnostics: logger, rotation, redaction, export\n");
@@ -1044,6 +1164,8 @@ int wmain(int argc, wchar_t** argv) {
     TestAuthenticode();
     TestActivityEngine();
     TestLoggerAndExport();
+    TestLiveProtocol();
+    TestLiveServer();
     if (network) TestNetwork();
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);

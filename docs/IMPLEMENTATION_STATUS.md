@@ -12,7 +12,7 @@ Anything not tested is listed under *Unverified*. Last updated: 2026-12-10 (afte
 | 1 | Activity architecture | Partial: engine done and integrated (see M1 report); per-activity renderers come in M2 |
 | 2 | UI and animation redesign | Not started |
 | 3 | New integrations | Not started |
-| 4 | Plugin ecosystem / Live Activities API | Not started |
+| 4 | Plugin ecosystem / Live Activities API | Partial: Live Activities API done (see M4 report); plugin manifests/permissions UI remaining |
 | 5 | Performance and reliability | Not started (some groundwork: event-driven volume was already upstream) |
 | 6 | Product distribution | Done locally (see M6 report); publishing needs the user's GitHub repo / certificate |
 | 7 | Final release validation | Not started |
@@ -41,6 +41,20 @@ Anything not tested is listed under *Unverified*. Last updated: 2026-12-10 (afte
 **Unverified:** middle-click dismiss at runtime (option off by default); priority overrides at runtime (logic unit-tested, settings parsing not exercised live).
 
 **Not done (moved to M2):** per-activity compact/expanded renderers (`IActivity::RenderCompact/Expanded`); posted activities are ranked by the engine but not drawn yet (island.cpp filters to `Origin::Source`).
+
+## M4 report — Live Activities API (first part of the plugin ecosystem)
+
+**Implemented**
+- `Core/LiveActivityProtocol.*`: JSON protocol (`create`/`update`/`complete`/`cancel`/`ping`), strict validation (unknown fields rejected, lengths, UTF-8, ranges), P0–P6 priority levels mapped onto the engine scale, 16-activity limit, namespaced ids (cannot touch built-ins).
+- `Core/LiveActivityServer.*`: per-session named pipe with an explicit DACL (current user + SYSTEM), `PIPE_REJECT_REMOTE_CLIENTS`, message mode, 8 KB messages, 20 req/s, 60 s idle timeout, one client at a time, same instance reused (the name is never released while running), overlapped I/O with prompt stop, 1 s tick to redraw expiry.
+- Island: `IslandKind::Live` pill (title · subtitle · percent, progress ring, width from text, ellipsis trimming); one slot shows the most important external activity.
+- Off by default (`LiveActivities.Enabled`), toggled live from Settings > System > Integrations.
+- Samples: `samples/live-activities/send-activity.ps1`, `build_progress.py`; docs: `docs/LIVE_ACTIVITIES.md`.
+
+**Tests:** 316 passed (+48): protocol validation and lifecycle, limit, namespacing; real pipe: ping/create/complete, bad request, oversized message, busy second client, rate limit, instance reuse, stop within 3 s with a client connected.
+**End-to-end on this PC:** both samples against the running app; Python sample ran a 10-step build in 5.2 s; typo field rejected with a clear error; pill rendered. A first capture showed clipped text ("…xporting video") — fixed by sizing the pill from its text and adding ellipsis trimming; recapture showed the full text. Captures deleted.
+
+**Unverified / limits:** access from another user account (DACL) not tested (needs a second account); external activities have no expanded card yet; the plugin manifest / per-plugin permission UI from the plan is not built (any app running as you can post when the API is on).
 
 ## M6 report — Product distribution
 

@@ -19,6 +19,7 @@
 #include <cwchar>
 #include <string>
 
+#include "Core/LiveActivityServer.h"
 #include "Diagnostics/CrashHandler.h"
 #include "Diagnostics/Logger.h"
 #include "StartupManager.h"
@@ -31,6 +32,19 @@
 BOOL WhTool_ModInit();
 void WhTool_ModUninit();
 void IslandToggleVisibility();
+Activities::ActivityManager& IslandActivityEngine();
+void IslandNotifyActivitiesChanged();
+
+// Live Activities API (off by default). Also called from Settings > System.
+void IslandSetLiveActivitiesEnabled(bool enabled) {
+    if (enabled && !LiveActivityServer::IsRunning()) {
+        if (!LiveActivityServer::Start(&IslandActivityEngine(), [] { IslandNotifyActivitiesChanged(); }))
+            Wh_Log(L"Live Activities: could not start the local endpoint.");
+    } else if (!enabled && LiveActivityServer::IsRunning()) {
+        LiveActivityServer::Stop();
+        Wh_Log(L"Live Activities: stopped.");
+    }
+}
 
 // Defined in settings_dialog.cpp.
 void ShowSettingsDialog(HINSTANCE hInstance, HWND owner);
@@ -139,6 +153,7 @@ void StopMod() {
     if (g_modRunning) {
         g_modRunning = false;
         UpdateUi::Shutdown();
+        LiveActivityServer::Stop();
         WhTool_ModUninit();
     }
 }
@@ -309,6 +324,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         }
         if (opt.settings) PostMessageW(hwnd, g_activateMsg, kActivateSettings, 0);
         UpdateUi::Start(ShowBalloon);
+        IslandSetLiveActivitiesEnabled(Wh_GetIntSetting(L"LiveActivities.Enabled") != 0);
 #ifdef _DEBUG
         if (!opt.debugManifest.empty()) UpdateUi::DebugShowManifestFile(nullptr, opt.debugManifest);
 #endif

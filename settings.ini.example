@@ -131,6 +131,29 @@
 #Updates.ManifestUrl=                     # optional https:// manifest for self-hosting; its host may serve the installer
 # runtime.ini (automatic): UpdateLastAttempt, UpdateLastSuccess, UpdateRemindAfter (hours since 2020-01-01 UTC)
 
+# ---- Activities & gestures (standalone only) ----
+# Lower number = shown first. Defaults reproduce the original order:
+#Activities.Priority.Lookup=10
+#Activities.Priority.SongId=20
+#Activities.Priority.Clipboard=30
+#Activities.Priority.CapsLock=40
+#Activities.Priority.Device=50
+#Activities.Priority.Bluetooth=60
+#Activities.Priority.DoNotDisturb=70
+#Activities.Priority.Volume=80
+#Activities.Priority.Brightness=90
+#Activities.Priority.Notification=100
+#Activities.Priority.Battery=110
+#Activities.Priority.Progress=120
+#Activities.Priority.Timer=130
+#Activities.Priority.Media=140
+#Gestures.MiddleClick=mute                # mute (default) | dismiss (hides the front alert)
+#LiveActivities.Enabled=false             # local named-pipe API for other apps, see docs/LIVE_ACTIVITIES.md
+
+# ---- Diagnostics (standalone only) ----
+#Diagnostics.LogLevel=info                # error | warn | info | debug
+#Diagnostics.CrashDumps=true              # local minidump on crash (Logs folder, last 5)
+
 # ---- Shortcuts & hotkeys ----
 #Shortcuts.HideShowHotkeyEnabled=true
 #Shortcuts.HideShowModifiers=ctrl_alt    # ctrl_alt | ctrl_shift | alt_shift | win_alt | ctrl_alt_shift

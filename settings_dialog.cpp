@@ -27,6 +27,8 @@
 
 // Defined in island.cpp (global scope).
 extern void WhTool_ModSettingsChanged();
+// Defined in standalone_main.cpp.
+void IslandSetLiveActivitiesEnabled(bool enabled);
 // Defined in version_check.cpp.
 const wchar_t* DiArchitecture();
 
@@ -251,6 +253,7 @@ struct SystemTabState {
     HWND logLevel = nullptr;
     std::vector<std::wstring> logLevelValues;
     HWND crashDumps = nullptr;
+    HWND liveActivities = nullptr;
 };
 SystemTabState g_systemTab;
 
@@ -604,7 +607,7 @@ void BuildSystemTab() {
     RuntimeTab& rt = g_tabs[kSystemTabIndex];
     if (!rt.viewport) return;
     const int viewW = 580;
-    rt.contentH = 600;
+    rt.contentH = 680;
     rt.content = CreateForwardingStatic(rt.viewport, 0, 0, viewW, rt.contentH, WS_VISIBLE | SS_NOTIFY);
     HWND c = rt.content;
 
@@ -685,6 +688,14 @@ void BuildSystemTab() {
     MakeButton(c, L"Open logs folder", kIdOpenLogs, kMarginX + 8 + 2 * (bw + 6), dy + 84, bw, bh);
     MakeLabel(c, L"Logs and crash reports stay on this PC. Nothing is sent anywhere; you decide whether to share an export.",
               kMarginX + 8, dy + 118, viewW - 2 * kMarginX - 8, 34);
+
+    const int iy = dy + 160;
+    MakeLabel(c, L"Integrations", kMarginX, iy, 200, 18);
+    g_systemTab.liveActivities = MakeButton(c, L"Let apps on this PC show activities on the island (Live Activities API)", 0,
+                                            kMarginX + 8, iy + 20, viewW - 2 * kMarginX - 8, 22, BS_AUTOCHECKBOX);
+    SendMessageW(g_systemTab.liveActivities, BM_SETCHECK, Wh_GetIntSetting(L"LiveActivities.Enabled") ? BST_CHECKED : BST_UNCHECKED, 0);
+    MakeLabel(c, L"Local only: a named pipe that only your Windows account can open. See docs\\LIVE_ACTIVITIES.md.",
+              kMarginX + 26, iy + 44, viewW - 2 * kMarginX - 26, 20);
 
     RefreshStartupStatus();
 }
@@ -828,6 +839,11 @@ void ApplySettings() {
         Wh_SetStringSetting(L"Diagnostics.CrashDumps", dumps ? L"true" : L"false");
         Log::SetLevel(Log::ParseLevel(level.c_str()));
         CrashHandler::SetWriteDumps(dumps);
+    }
+    if (g_systemTab.liveActivities) {
+        const bool live = SendMessageW(g_systemTab.liveActivities, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        Wh_SetStringSetting(L"LiveActivities.Enabled", live ? L"true" : L"false");
+        IslandSetLiveActivitiesEnabled(live);
     }
     Wh_SaveSettings();
     WhTool_ModSettingsChanged();

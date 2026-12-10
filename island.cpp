@@ -2,6 +2,7 @@
 // Windhawk API replaced by wh_shim.*; tool-mod launcher replaced by standalone_main.cpp.
 #include "wh_shim.h"
 #include "Core/ActivityManager.h"
+#include "Core/LiveActivityProtocol.h"
 
 // ==WindhawkMod==
 // @id              dynamic-island-for-windows
@@ -1056,6 +1057,7 @@ enum class IslandKind {
     Split,
     Lookup,
     SongId,
+    Live,  // external activity from the Live Activities API (standalone)
 };
 
 enum class BluetoothDeviceCategory {
@@ -3205,6 +3207,25 @@ Activities::ActivityManager& ActivityEngine() {
     }();
     (void)initialized;
     return engine;
+}
+
+// Most important external activity, if any (for the Live pill).
+bool TopLiveActivity(double now, Activities::Activity* out) {
+    for (const Activities::Activity& a : ActivityEngine().Ranked(now)) {
+        if (a.origin == Activities::Origin::Posted) {
+            *out = a;
+            return true;
+        }
+    }
+    return false;
+}
+
+std::wstring Utf8ToWideLive(const std::string& s) {
+    if (s.empty()) return {};
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w((size_t)(n > 0 ? n : 0), L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &w[0], n);
+    return w;
 }
 
 void ApplyActivityPriorityOverrides() {
@@ -14221,6 +14242,10 @@ class Renderer {
         if (activity.kind == IslandKind::Progress) {
             DrawProgressRing(rect, state.progress.percent);
         }
+        if (activity.kind == IslandKind::Live) {
+            Activities::Activity live;
+            if (TopLiveActivity(now, &live) && live.progress >= 0) DrawProgressRing(rect, live.progress);
+        }
 
         if (activity.kind == IslandKind::BatteryLow) {
             const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now * 2.0 * 3.14159265 * 2.1));
@@ -14291,6 +14316,9 @@ class Renderer {
                 break;
             case IslandKind::Progress:
                 DrawProgress(state, unscaledRect);
+                break;
+            case IslandKind::Live:
+                DrawLiveActivity(unscaledRect, now);
                 break;
             case IslandKind::DoNotDisturb:
                 DrawDoNotDisturb(state, unscaledRect);
@@ -22208,6 +22236,34 @@ class Renderer {
         textBrush_->SetOpacity(0.90f);
     }
 
+    // External activity (Live Activities API): "Title - subtitle  67%".
+    void DrawLiveActivity(D2D1_RECT_F rect, double now) {
+        Activities::Activity live;
+        if (!TopLiveActivity(now, &live)) return;
+        std::wstring text = Utf8ToWideLive(live.title);
+        if (!live.subtitle.empty()) text += L"  \u00B7  " + Utf8ToWideLive(live.subtitle);
+        if (live.progress >= 0) text += L"  " + std::to_wstring(live.progress) + L"%";
+        IDWriteTextFormat* fmt = idleTextFormat_ ? idleTextFormat_.Get() : textFormat_.Get();
+        D2D1_RECT_F inner = rect;
+        inner.left += 14.0f;
+        inner.right -= 14.0f;
+        // A layout with ellipsis trimming, so overlong text never clips mid-glyph.
+        ComPtr<IDWriteTextLayout> layout;
+        if (dwriteFactory_ && SUCCEEDED(dwriteFactory_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()), fmt,
+                                                                          inner.right - inner.left, inner.bottom - inner.top, &layout))) {
+            DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            ComPtr<IDWriteInlineObject> ellipsis;
+            dwriteFactory_->CreateEllipsisTrimmingSign(fmt, &ellipsis);
+            layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            layout->SetTrimming(&trim, ellipsis.Get());
+            target_->DrawTextLayout(D2D1::Point2F(inner.left, inner.top), layout.Get(), textBrush_.Get(),
+                                    D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        } else {
+            target_->DrawTextW(text.c_str(), static_cast<UINT32>(text.size()), fmt, inner, textBrush_.Get(),
+                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+    }
+
     void DrawProgress(const SharedState& state, D2D1_RECT_F rect) {
         wchar_t buffer[64] = {};
         swprintf_s(buffer, L"Progress %d%%", state.progress.percent);
@@ -22526,6 +22582,20 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
             activity.width = 230.0f;
             activity.height = 48.0f;
             break;
+        case IslandKind::Live: {
+            // Sized from the text (this function has no DirectWrite access, so a
+            // generous per-character estimate; DrawLiveActivity also trims).
+            Activities::Activity live;
+            size_t chars = 12;
+            if (TopLiveActivity(NowSeconds(), &live)) {
+                chars = Utf8ToWideLive(live.title).size();
+                if (!live.subtitle.empty()) chars += 5 + Utf8ToWideLive(live.subtitle).size();
+                if (live.progress >= 0) chars += 6;
+            }
+            activity.width = Clamp(64.0f + 9.0f * static_cast<float>(chars), 200.0f, 460.0f);
+            activity.height = 48.0f;
+            break;
+        }
         case IslandKind::Clipboard:
             activity.width = 340.0f;
             activity.height = 56.0f;
@@ -22672,8 +22742,14 @@ std::vector<IslandKind> ChooseActivities(const SharedState& state, const Setting
     Activities::ActivityManager& engine = ActivityEngine();
     engine.Sync(live, now);
     std::vector<IslandKind> activities;
+    bool liveAdded = false;  // one island slot shows the most important external activity
     for (const Activities::Activity& a : engine.Ranked(now)) {
-        if (a.origin == Activities::Origin::Source) activities.push_back((IslandKind)a.type);
+        if (a.origin == Activities::Origin::Source) {
+            activities.push_back((IslandKind)a.type);
+        } else if (!liveAdded) {
+            activities.push_back(IslandKind::Live);
+            liveAdded = true;
+        }
     }
     if (activities.empty()) {
         activities.push_back(IslandKind::Idle);
@@ -26012,5 +26088,17 @@ void IslandToggleVisibility() {
             g_layoutDirty = true;
             PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
         }
+    }
+}
+
+// Standalone: the activity engine and a redraw request, for the Live Activities server.
+Activities::ActivityManager& IslandActivityEngine() {
+    return ActivityEngine();
+}
+
+void IslandNotifyActivitiesChanged() {
+    g_layoutDirty = true;
+    if (HWND hwnd = g_hwnd) {
+        PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
     }
 }
