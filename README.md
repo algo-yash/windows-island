@@ -2,6 +2,11 @@
 
 **A contextual activity layer for your desktop.**
 
+[![Build](https://github.com/algo-yash/windows-island/actions/workflows/build-release.yml/badge.svg)](https://github.com/algo-yash/windows-island/actions/workflows/build-release.yml)
+[![Latest release](https://img.shields.io/github/v/release/algo-yash/windows-island)](https://github.com/algo-yash/windows-island/releases/latest)
+![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 A small floating island at the top of your screen that shows what is happening on your PC — music with live lyrics, timers, downloads, device and battery alerts, notifications, volume and brightness — and expands into a richer card when you hover or click it. It stays out of the way in full-screen apps and costs almost no CPU while idle.
 
 Inspired by the iPhone's Dynamic Island. Not affiliated with, endorsed by, or connected to Apple Inc.
@@ -14,9 +19,15 @@ Inspired by the iPhone's Dynamic Island. Not affiliated with, endorsed by, or co
 | :---: | :---: | :---: | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/media-v2.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/calendar.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/weather-v2.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/gamebar-v2.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/idle-v2.png" width="170"/> |
 
-## Download
+## Install
 
-Get the latest version from the **Releases** page of this repository:
+1. Download **[DynamicIsland-Setup-x64.exe](https://github.com/algo-yash/windows-island/releases/latest/download/DynamicIsland-Setup-x64.exe)** (latest release).
+2. Run it. No administrator rights are needed.
+3. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. The installer is not code-signed yet; you can check it against `SHA256SUMS.txt` on the release page.
+
+The island appears straight away and starts by itself every time you sign in to Windows.
+
+All files on the [Releases page](https://github.com/algo-yash/windows-island/releases):
 
 - `DynamicIsland-Setup-x64.exe` — installer (recommended; no administrator rights needed, updates itself).
 - `DynamicIsland-Portable-x64.zip` — run without installing.
@@ -24,7 +35,16 @@ Get the latest version from the **Releases** page of this repository:
 
 Run the installer and the island appears straight away. It then starts by itself every time you sign in to Windows; untick *Start Dynamic Island when I sign in* in Setup, or use *Settings → System → Startup*, to turn that off. See [INSTALLATION.md](INSTALLATION.md) for details.
 
-To publish your own build for others to download, see [docs/RELEASING.md](docs/RELEASING.md): push the repository to GitHub and push a `v<version>` tag, and the workflow builds the installer and attaches it to a GitHub Release.
+## Build from source
+
+Needs Visual Studio 2022 Build Tools (C++ workload, Windows SDK) and, for the installer, Inno Setup 6.
+
+```
+build.bat release test
+powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
+```
+
+The installer lands in `build\installer\`. See [BUILD.md](BUILD.md). Releases are built by GitHub Actions when a `v<version>` tag is pushed ([docs/RELEASING.md](docs/RELEASING.md)).
 
 ## Requirements
 
