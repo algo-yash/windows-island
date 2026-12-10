@@ -37,7 +37,10 @@
 
 #define AppName "Dynamic Island for Windows"
 #define AppPublisher "Dynamic Island for Windows contributors"
-#define AppURL "https://github.com/devcode90/Dynamic-Island-for-Windows"
+; build-installer.ps1 passes /DAppURL=https://github.com/<owner>/<repo> from DI_UPDATE_REPO.
+#ifndef AppURL
+  #define AppURL "https://github.com/devcode90/Dynamic-Island-for-Windows"
+#endif
 ; Never change AppId: it is how upgrades find the previous installation.
 #define AppId "{{59B0E1DC-3ECB-445B-9978-96E000852F17}"
 #define AppIdPlain "{59B0E1DC-3ECB-445B-9978-96E000852F17}"
@@ -97,9 +100,12 @@ english.LaunchApp=Launch Dynamic Island now
 english.SettingsShortcut=Dynamic Island Settings
 
 [Tasks]
-; Offered on fresh installs only: on upgrade the user's current choice (which
-; they may have changed in Settings > System) is left exactly as it is.
-Name: "startup"; Description: "{cm:TaskStartup}"; Check: not IsUpgrade
+; Checked by default on a fresh install. On an interactive upgrade the box shows
+; the current state (Settings > System or Task Manager may have changed it); a
+; silent upgrade (the updater) leaves it exactly as it is. Applied in code
+; (ApplyStartupChoice), not [Registry], so a stale "disabled" flag in
+; StartupApproved is cleared too.
+Name: "startup"; Description: "{cm:TaskStartup}"
 Name: "desktopicon"; Description: "{cm:TaskDesktop}"; Flags: unchecked
 
 [Files]
@@ -112,10 +118,6 @@ Source: "..\settings.ini.example"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#ExeName}"; Comment: "Contextual activity layer for your desktop"
 Name: "{autoprograms}\{cm:SettingsShortcut}"; Filename: "{app}\{#ExeName}"; Parameters: "--settings"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; Tasks: desktopicon
-
-[Registry]
-; Same value the app's StartupManager writes, so the two never duplicate.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DynamicIslandForWindows"; ValueData: """{app}\{#ExeName}"" --autostart"; Tasks: startup
 
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
@@ -135,6 +137,7 @@ const
 
 var
   PreviousVersion: String;
+  TasksPageInitialised: Boolean;
 
 function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: DWORD): DWORD;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
@@ -242,21 +245,18 @@ begin
               'Right-click its tray icon, choose Exit, then click Back and Next to try again.';
 end;
 
-function RelaunchAfterSilentInstall(): Boolean;
-begin
-  Result := WizardSilent() and (ExpandConstant('{param:RELAUNCH|0}') <> '0');
-  if not Result then
-    Result := WizardSilent() and (Pos('/RELAUNCH', Uppercase(GetCmdTail())) > 0);
-end;
+// ------------------------------------------------------- Start with Windows --
 
-// ---------------------------------------------------------------- Uninstall --
-
-function InitializeUninstall(): Boolean;
+// True when Windows will start the app at sign-in: the Run value exists and
+// Task Manager has not disabled it (StartupApproved byte 0 odd = disabled).
+function StartupEnabled(): Boolean;
+var
+  Cmd: String;
+  Approved: AnsiString;
 begin
-  Result := CloseRunningApp(15000);
-  if not Result then
-    SuppressibleMsgBox('Dynamic Island is still running. Right-click its tray icon, choose Exit, then run the uninstaller again.',
-      mbError, MB_OK, IDOK);
+  Result := RegQueryStringValue(HKCU, RunKey, RunValue, Cmd) and (Cmd <> '');
+  if Result and RegQueryBinaryValue(HKCU, ApprovedKey, RunValue, Approved) and (Length(Approved) > 0) then
+    Result := (Ord(Approved[1]) and 1) = 0;
 end;
 
 // Removes the Start-with-Windows entry if it points into this installation
@@ -272,6 +272,75 @@ begin
       RegDeleteValue(HKCU, ApprovedKey, RunValue);
       Log('Removed startup entry: ' + Cmd);
     end;
+end;
+
+function TasksGivenOnCommandLine(): Boolean;
+var
+  Tail: String;
+begin
+  Tail := Uppercase(GetCmdTail());
+  Result := (Pos('/TASKS=', Tail) > 0) or (Pos('/MERGETASKS=', Tail) > 0);
+end;
+
+procedure ApplyStartupChoice();
+var
+  Cmd: String;
+begin
+  // The updater upgrades silently without /TASKS: keep the user's choice as is.
+  if IsUpgrade() and WizardSilent() and not TasksGivenOnCommandLine() then
+  begin
+    Log('Silent upgrade: startup setting left unchanged.');
+    Exit;
+  end;
+  if WizardIsTaskSelected('startup') then
+  begin
+    // Same value the app's StartupManager writes, so the two never duplicate.
+    Cmd := '"' + ExpandConstant('{app}\{#ExeName}') + '" --autostart';
+    if RegWriteStringValue(HKCU, RunKey, RunValue, Cmd) then
+      Log('Startup entry written: ' + Cmd)
+    else
+      Log('Could not write the startup entry.');
+    // Deleting our StartupApproved value returns it to the default (enabled).
+    RegDeleteValue(HKCU, ApprovedKey, RunValue);
+  end else
+    RemoveStartupEntry();
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  // Silent installs also pass through here: never override their tasks.
+  if (CurPageID = wpSelectTasks) and IsUpgrade() and not TasksPageInitialised and
+     not WizardSilent() and not TasksGivenOnCommandLine() then
+  begin
+    TasksPageInitialised := True;
+    if StartupEnabled() then
+      WizardSelectTasks('startup')
+    else
+      WizardSelectTasks('!startup');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    ApplyStartupChoice();
+end;
+
+function RelaunchAfterSilentInstall(): Boolean;
+begin
+  Result := WizardSilent() and (ExpandConstant('{param:RELAUNCH|0}') <> '0');
+  if not Result then
+    Result := WizardSilent() and (Pos('/RELAUNCH', Uppercase(GetCmdTail())) > 0);
+end;
+
+// ---------------------------------------------------------------- Uninstall --
+
+function InitializeUninstall(): Boolean;
+begin
+  Result := CloseRunningApp(15000);
+  if not Result then
+    SuppressibleMsgBox('Dynamic Island is still running. Right-click its tray icon, choose Exit, then run the uninstaller again.',
+      mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

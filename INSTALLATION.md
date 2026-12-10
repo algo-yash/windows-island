@@ -6,11 +6,13 @@
 2. Optional: verify it. In PowerShell: `Get-FileHash .\DynamicIsland-Setup-x64.exe` and compare with `SHA256SUMS.txt` from the same release.
 3. Run it. No administrator prompt appears: it installs for your user only, by default into
    `%LOCALAPPDATA%\Programs\Dynamic Island for Windows`. You can choose another folder.
-4. Options: *Start Dynamic Island when I sign in* (offered on first install), *desktop shortcut*, *launch now*.
+4. Options: *Start Dynamic Island when I sign in* (ticked by default), *desktop shortcut*, *launch now*.
+
+With the startup option on, Windows starts the island each time you sign in (Windows apps cannot start before sign-in). It is a per-user `Run` entry, so it appears in *Task Manager → Startup apps* and *Settings → Apps → Startup*, where you can switch it off; *Settings → System → Startup* in the app does the same and can add a delay after sign-in.
 
 If the release is not code-signed, Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway** only if the checksum matches.
 
-**Upgrading:** run a newer installer (or use **Check for updates**). It closes the running island, replaces the program and restarts it. Settings are never touched by an upgrade, and your Start with Windows choice is kept.
+**Upgrading:** run a newer installer (or use **Check for updates**). It closes the running island, replaces the program and restarts it. Settings are never touched by an upgrade. Automatic (silent) updates keep your Start with Windows choice exactly as it is; when you run a newer installer yourself, the startup box shows your current choice and you can change it there.
 
 **Silent install** (IT / scripts):
 `DynamicIsland-Setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART [/MERGETASKS="!startup"] [/RELAUNCH]`

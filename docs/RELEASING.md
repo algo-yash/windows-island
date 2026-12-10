@@ -2,6 +2,13 @@
 
 ## One-time setup (repository owner)
 
+Quick start for a first release: create an empty repository on GitHub, then
+```
+git remote add origin https://github.com/<you>/<repo>.git
+git push -u origin main
+```
+and follow *Each release* below. Anyone can then download `DynamicIsland-Setup-x64.exe` from the repository's Releases page; it installs without admin rights and starts the island at every sign-in.
+
 1. Push this repository to GitHub (the release workflow uses whatever repository it runs in; update checks point there automatically via `DI_UPDATE_REPO=${{ github.repository }}`).
 2. *Settings → Actions → General → Workflow permissions*: allow **Read and write** (needed to create Releases).
 3. Optional code signing: add repository secrets `SIGN_CERT_PFX_BASE64` (base64 of a real code-signing `.pfx`) and `SIGN_CERT_PASSWORD`. Without them releases are published unsigned and say so in the notes. Never commit certificates.

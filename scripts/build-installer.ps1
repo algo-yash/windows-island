@@ -22,6 +22,8 @@ if (-not $iscc) { throw "Inno Setup 6 not found. Install it: winget install JRSo
 
 $isccArgs = @("/Q")
 if ($Version) { $isccArgs += "/DAppVersion=$Version" }
+# The repository releases come from (CI sets DI_UPDATE_REPO=owner/repo).
+if ($env:DI_UPDATE_REPO) { $isccArgs += "/DAppURL=https://github.com/$($env:DI_UPDATE_REPO)" }
 if ($OutputName) { $isccArgs += "/F$OutputName" }
 $isccArgs += (Join-Path $root "installer\DynamicIsland.iss")
 & $iscc @isccArgs

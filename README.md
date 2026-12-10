@@ -22,7 +22,9 @@ Get the latest version from the **Releases** page of this repository:
 - `DynamicIsland-Portable-x64.zip` — run without installing.
 - `SHA256SUMS.txt` — checksums to verify your download.
 
-See [INSTALLATION.md](INSTALLATION.md) for details.
+Run the installer and the island appears straight away. It then starts by itself every time you sign in to Windows; untick *Start Dynamic Island when I sign in* in Setup, or use *Settings → System → Startup*, to turn that off. See [INSTALLATION.md](INSTALLATION.md) for details.
+
+To publish your own build for others to download, see [docs/RELEASING.md](docs/RELEASING.md): push the repository to GitHub and push a `v<version>` tag, and the workflow builds the installer and attaches it to a GitHub Release.
 
 ## Requirements
 

@@ -3,7 +3,7 @@
 # WARNING: installs/uninstalls the real per-user copy and closes any running
 # Dynamic Island. Settings in %LOCALAPPDATA%\DynamicIslandForWindows are
 # checked to be untouched throughout. Ends with 1.4.x installed and running,
-# Start with Windows OFF.
+# Start with Windows ON.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\test-installer.ps1
 param([string]$Setup = "", [string]$UpgradeSetup = "")
@@ -18,16 +18,24 @@ $exe = Join-Path $appDir "dynamic-island.exe"
 $dataDir = Join-Path $env:LOCALAPPDATA "DynamicIslandForWindows"
 $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{59B0E1DC-3ECB-445B-9978-96E000852F17}_is1"
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+$approvedKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 $startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 
 $script:pass = 0; $script:fail = 0
 function Check($cond, $msg) { if ($cond) { $script:pass++; Write-Host "  ok   $msg" } else { $script:fail++; Write-Host "  FAIL $msg" } }
 function RunValue { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).DynamicIslandForWindows }
+function ApprovedValue { (Get-ItemProperty $approvedKey -ErrorAction SilentlyContinue).DynamicIslandForWindows }
+# What Task Manager writes when the user disables a startup app.
+function DisableInTaskManager {
+    if (-not (Test-Path $approvedKey)) { New-Item $approvedKey -Force | Out-Null }
+    Set-ItemProperty $approvedKey -Name DynamicIslandForWindows -Type Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0))
+}
 function InstalledVersion { (Get-ItemProperty $uninstKey -ErrorAction SilentlyContinue).DisplayVersion }
 function Running { @(Get-Process dynamic-island -ErrorAction SilentlyContinue) }
 function DataHash {
     if (-not (Test-Path $dataDir)) { return "<none>" }
-    $files = Get-ChildItem $dataDir -File -Filter *.ini | Sort-Object Name
+    # runtime.ini is the app's own state (last start time etc.) and changes on every run.
+    $files = Get-ChildItem $dataDir -File -Filter *.ini | Where-Object Name -ne "runtime.ini" | Sort-Object Name
     ($files | ForEach-Object { $_.Name + ":" + (Get-FileHash $_.FullName).Hash }) -join ";"
 }
 # Start-Process -Wait would also wait for the app Setup relaunches (PS 5.1 waits
@@ -70,6 +78,7 @@ Check ((DataHash) -eq $data0) "settings untouched"
 Write-Host "`n[2] silent upgrade to 1.4.1 with /RELAUNCH while running"
 Start-Process $exe; WaitFor { (Running).Count -ge 1 }; Start-Sleep -Seconds 2
 $oldPid = (Running)[0].Id
+DisableInTaskManager
 $code = RunSetup $UpgradeSetup @("/RELAUNCH") "2-upgrade.log"
 Check ($code -eq 0) "setup exit code 0 (got $code)"
 Check ($null -eq (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) "running copy closed for the upgrade"
@@ -79,6 +88,7 @@ Check ((InstalledVersion) -eq "1.4.1") "version now 1.4.1"
 Check ((Get-Content "$logDir\2-upgrade.log" -Raw) -match "Previous version: 1.4.0") "detected previous version"
 Check (@(Get-ChildItem $startMenu -Filter "Dynamic Island*.lnk").Count -eq 2) "no duplicate shortcuts"
 Check ((RunValue) -eq "`"$exe`" --autostart") "startup entry unchanged on upgrade"
+Check ($null -ne (ApprovedValue) -and ((ApprovedValue)[0] -band 1)) "Task Manager 'disabled' choice kept by the silent upgrade"
 Check ((DataHash) -eq $data0) "settings untouched"
 
 Write-Host "`n[3] downgrade 1.4.1 -> 1.4.0 is refused in silent mode"
@@ -97,6 +107,7 @@ Check (-not (Test-Path $exe)) "exe removed"
 Check (-not (Test-Path "$startMenu\Dynamic Island for Windows.lnk")) "shortcuts removed"
 Check ($null -eq (InstalledVersion)) "uninstall entry removed"
 Check ($null -eq (RunValue)) "startup entry removed"
+Check ($null -eq (ApprovedValue)) "StartupApproved value removed"
 Check ((DataHash) -eq $data0) "settings kept (silent uninstall never deletes them)"
 
 Write-Host "`n[5] reinstall without startup, relaunch"
@@ -106,6 +117,16 @@ Check ($null -eq (RunValue)) "no startup entry when the task is off"
 WaitFor { (Running).Count -ge 1 }
 Check ((Running).Count -eq 1) "running from install"
 Check ((DataHash) -eq $data0) "settings still the same after reinstall"
+
+Write-Host "`n[6] reinstall with startup over a stale Task Manager 'disabled' flag"
+DisableInTaskManager
+$code = RunSetup $Setup @("/MERGETASKS=`"startup`"", "/RELAUNCH") "6-startup-on.log"
+Check ($code -eq 0) "setup exit code 0 (got $code)"
+Check ((RunValue) -eq "`"$exe`" --autostart") "startup entry written"
+Check ($null -eq (ApprovedValue)) "stale 'disabled' flag cleared, so Windows starts it at sign-in"
+WaitFor { (Running).Count -ge 1 }
+Check ((Running).Count -eq 1) "running after reinstall"
+Check ((DataHash) -eq $data0) "settings still the same"
 
 Write-Host "`n$($script:pass) passed, $($script:fail) failed   (logs: $logDir)"
 exit $script:fail
