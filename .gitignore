@@ -1,0 +1,14 @@
+# Build output
+build/
+*.obj
+*.pdb
+*.ilk
+*.res
+*.exe
+
+# Local scratch
+New Text Document.txt
+
+# Not part of the product
+SKILL.md
+Dynamic Island for Windows.txt

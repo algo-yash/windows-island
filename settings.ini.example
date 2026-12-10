@@ -1,0 +1,141 @@
+# Dynamic Island for Windows — standalone configuration
+#
+# Copy this file to:
+#   %LOCALAPPDATA%\DynamicIslandForWindows\settings.ini
+#
+# Format: one `key=value` per line (UTF-8). Lines starting with # are ignored.
+# Omitted keys use the built-in defaults shown below, so an empty file works.
+# Booleans: true/false (or 1/0). Ints: plain numbers. Strings: bare text.
+
+# ---- Appearance & position ----
+#Appearance.Position=top-center          # top-center | top-left | top-right | bottom-center | bottom-left | bottom-right
+#Appearance.TargetMonitor=primary        # primary | 1 | 2 | 3 | follow
+#Appearance.OffsetX=0
+#Appearance.OffsetY=0
+#Appearance.SeparateExpandedOffsetY=false
+#Appearance.OffsetYExpanded=0
+#Appearance.BorderMergedMode=false
+#Appearance.ShapeStyle=default           # default (pill) | w11 | notch
+#Appearance.StripMode=false
+#Appearance.ProgressStyle=slim           # slim | wavy | squiggle | bar
+#Appearance.SpectrumStyle=bars           # bars | led | plasma | orb
+#Appearance.SizeScale=1.0
+#Appearance.AutoDpiScale=true
+
+# ---- Behavior ----
+#Behavior.AlwaysOnTop=true
+#Behavior.ExpandOnHover=true
+#Behavior.AutoHideIdleSeconds=0          # 0=never, -1=instantly, or a second count
+#Behavior.AutoHideFullscreen=true
+#Behavior.UnhideOnHover=true
+
+# ---- Animations ----
+#Animations.TargetFPS=auto               # auto | 60 | 90 | 120 | 144 | 240 | 360 | 500
+#Animations.AnimationStyle=default       # smooth | default | bouncy | snappy
+#Animations.AnimationSpeed=normal        # very-slow | slow | normal | fast | very-fast | ultra-fast
+#Animations.ExpandedMediaTransitions=false
+#Animations.PillCoverSpin=false
+
+# ---- Colors & theming ----
+#Themes.ThemePreset=obsidian             # obsidian | graphite | slate | nord | evergreen | espresso | plum | porcelain | custom
+#Themes.PillOpacity=96
+#Themes.TintIntensity=72
+#Themes.BackdropMaterial=none            # none | blur | acrylic
+#Themes.BackdropFillOpacity=45
+#Themes.BackdropTint=55
+#Themes.MaterialDepth=true
+#Themes.DropShadow=true
+#Themes.AccentBloom=100
+#Themes.TextScale=100
+#Themes.AccentColorMode=auto             # auto | system | custom
+#Themes.CustomAccentHex="#4cc9f0"
+#Themes.CalendarAccent=red               # red | system
+#Themes.ClockAccentGlow=true
+#Themes.FontFamily=
+#Themes.ContourBorderMode=default        # default | auto | borderless
+#Themes.ContourBorderHex="#1E1E22"
+#Themes.PillBgColor="#08080A"
+#Themes.TextPrimaryColor="#FFFFFF"
+#Themes.TextSecondaryColor="#9B9BA5"
+
+# ---- Privacy indicators ----
+#Indicators.PrivacyDots=true
+#Indicators.PrivacyDotsMic=true
+#Indicators.PrivacyDotsMicHex="#FF9500"
+#Indicators.PrivacyDotsCam=true
+#Indicators.PrivacyDotsCamHex="#34C759"
+
+# ---- Modules & features ----
+#Modules.Media=true
+#Modules.MediaAutoExpand=false
+#Modules.MediaPillClock=false
+#Modules.Volume=true
+#Modules.Brightness=true
+#Modules.CapsLock=true
+#Modules.Battery=true
+#Modules.BluetoothIndicator=true
+#Modules.BluetoothShowBattery=true
+#Modules.Progress=true
+#Modules.TimerModule=true
+#Modules.Clipboard=true
+#Modules.StatusCountdownProgress=false
+#Modules.DoNotDisturbIndicator=true
+#Modules.NotificationRespectDnD=true
+#Modules.HardwareMonitorModule=true
+#Modules.GameOverlay=false
+#Modules.ShowMetricText=false
+#Modules.Weather=true
+#Modules.WeatherCity=
+#Modules.WeatherFahrenheit=false
+#Modules.MediaTabLyrics=false
+#Modules.Lyrics=false
+#Modules.LyricsVisualizer=true
+#Modules.KaraokeLyrics=true
+#Modules.KaraokeLetterGlow=true
+#Modules.LyricsOffsetMs=0
+#Modules.LyricsOffsetBluetoothMs=0
+#Modules.LyricsNeighborLinesVisible=false
+#Modules.LyricsCache=true
+#Modules.LyricsCacheMaxMB=25             # 0 (off) | 10 | 25 | 100
+#Modules.Language=auto                   # auto | en | fr | es | de | pt | it | ru | tr | hi | zh | ja | ko
+#Modules.ClockFormat=system              # system | 12h | 24h
+#Modules.ShowSeconds=false
+#Modules.DateFormat=
+#Modules.DateFirst=false
+#Modules.FirstDayOfWeek=auto             # auto | monday | sunday
+#Modules.QuickLookup=false
+#Modules.FileTrayModule=false
+#Modules.FileTrayMaxItems=10
+#Modules.FileTrayPersist=true
+#Modules.MediaExpandBlocklist=
+#Modules.GameOverlayShowFps=true
+#Modules.GameOverlayShowCpu=true
+#Modules.GameOverlayShowGpu=true
+#Modules.GameOverlayShowRam=true
+#Modules.GameOverlayShowDisk=true
+#Modules.GameOverlayCompact=false
+#Modules.SongRecognition=true
+#Modules.SongRecognitionSource=system    # system | mic
+#Modules.SongRecognitionSeconds=8
+
+# ---- General / system (standalone only) ----
+# Start with Windows is NOT stored here: it is the HKCU Run value
+# "DynamicIslandForWindows", managed from Settings > System.
+#General.StartupDelaySeconds=0            # 0 | 5 | 10 | 20 | 30 | 60 (max 120) wait after sign-in
+#Meta.SchemaVersion=1                     # written automatically; do not edit
+
+# ---- Updates (standalone only) ----
+#Updates.AutoCheck=true                   # check GitHub Releases at most once a day
+#Updates.Channel=stable                   # stable | beta
+#Updates.SkippedVersion=                  # set by "Skip this version"
+#Updates.ManifestUrl=                     # optional https:// manifest for self-hosting; its host may serve the installer
+# runtime.ini (automatic): UpdateLastAttempt, UpdateLastSuccess, UpdateRemindAfter (hours since 2020-01-01 UTC)
+
+# ---- Shortcuts & hotkeys ----
+#Shortcuts.HideShowHotkeyEnabled=true
+#Shortcuts.HideShowModifiers=ctrl_alt    # ctrl_alt | ctrl_shift | alt_shift | win_alt | ctrl_alt_shift
+#Shortcuts.HideShowKey=D
+#Shortcuts.LookupModifiers=ctrl_alt
+#Shortcuts.LookupKey=Space
+#Shortcuts.SongIdModifiers=ctrl_alt
+#Shortcuts.SongIdKey=R
