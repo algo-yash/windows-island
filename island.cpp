@@ -1,6 +1,7 @@
 ﻿// island.cpp - standalone port of dynamic-island-for-windows (Windhawk mod).
 // Windhawk API replaced by wh_shim.*; tool-mod launcher replaced by standalone_main.cpp.
 #include "wh_shim.h"
+#include "Core/ActivityManager.h"
 
 // ==WindhawkMod==
 // @id              dynamic-island-for-windows
@@ -3161,6 +3162,74 @@ UINT ParseHotkeyKeyName(std::wstring text, UINT fallback) {
     return fallback;
 }
 
+// ── Activity engine (standalone) ──────────────────────────────────────────────
+// Built-in island kinds as activities. The default priorities reproduce the
+// historical ChooseActivities() order exactly (lower = shown first); users can
+// override any of them with Activities.Priority.<Name>=<number>.
+struct BuiltInActivity {
+    IslandKind kind;
+    const char* id;
+    const wchar_t* settingName;
+    int defaultPriority;
+    Activities::Lifetime lifetime;
+};
+
+const BuiltInActivity kBuiltInActivities[] = {
+    {IslandKind::Lookup, "lookup", L"Activities.Priority.Lookup", 10, Activities::Lifetime::Transient},
+    {IslandKind::SongId, "songid", L"Activities.Priority.SongId", 20, Activities::Lifetime::Transient},
+    {IslandKind::Clipboard, "clipboard", L"Activities.Priority.Clipboard", 30, Activities::Lifetime::Transient},
+    {IslandKind::CapsLock, "capslock", L"Activities.Priority.CapsLock", 40, Activities::Lifetime::Transient},
+    {IslandKind::Device, "device", L"Activities.Priority.Device", 50, Activities::Lifetime::Transient},
+    {IslandKind::Bluetooth, "bluetooth", L"Activities.Priority.Bluetooth", 60, Activities::Lifetime::Transient},
+    {IslandKind::DoNotDisturb, "dnd", L"Activities.Priority.DoNotDisturb", 70, Activities::Lifetime::Transient},
+    {IslandKind::Volume, "volume", L"Activities.Priority.Volume", 80, Activities::Lifetime::Transient},
+    {IslandKind::Brightness, "brightness", L"Activities.Priority.Brightness", 90, Activities::Lifetime::Transient},
+    {IslandKind::Notification, "notification", L"Activities.Priority.Notification", 100, Activities::Lifetime::Transient},
+    {IslandKind::BatteryLow, "battery", L"Activities.Priority.Battery", 110, Activities::Lifetime::Transient},
+    {IslandKind::Progress, "progress", L"Activities.Priority.Progress", 120, Activities::Lifetime::Persistent},
+    {IslandKind::Timer, "timer", L"Activities.Priority.Timer", 130, Activities::Lifetime::Persistent},
+    {IslandKind::Media, "media", L"Activities.Priority.Media", 140, Activities::Lifetime::Persistent},
+};
+
+const BuiltInActivity* FindBuiltInActivity(IslandKind kind) {
+    for (const auto& b : kBuiltInActivities)
+        if (b.kind == kind) return &b;
+    return nullptr;
+}
+
+Activities::ActivityManager& ActivityEngine() {
+    static Activities::ActivityManager engine;
+    static const bool initialized = [] {
+        for (const auto& b : kBuiltInActivities) engine.SetDefaultPriority((int)b.kind, b.defaultPriority);
+        return true;
+    }();
+    (void)initialized;
+    return engine;
+}
+
+void ApplyActivityPriorityOverrides() {
+    Activities::ActivityManager& engine = ActivityEngine();
+    engine.ClearPriorityOverrides();
+    for (const auto& b : kBuiltInActivities) {
+        const wchar_t* v = Wh_GetStringSetting(b.settingName);
+        if (v && *v) {
+            wchar_t* end = nullptr;
+            const long p = wcstol(v, &end, 10);
+            if (end && *end == 0 && p >= -1000 && p <= 1000) engine.SetPriorityOverride((int)b.kind, (int)p);
+            else Wh_Log(L"Activities: ignoring invalid %s=%s", b.settingName, v);
+        }
+        Wh_FreeStringSetting(v);
+    }
+}
+
+// Gestures.MiddleClick: "mute" (default, the historical behaviour) or "dismiss".
+bool MiddleClickDismisses() {
+    const wchar_t* v = Wh_GetStringSetting(L"Gestures.MiddleClick");
+    const bool dismiss = v && _wcsicmp(v, L"dismiss") == 0;
+    Wh_FreeStringSetting(v);
+    return dismiss;
+}
+
 void LoadSettings() {
     Settings next;
 
@@ -3851,6 +3920,7 @@ void LoadSettings() {
     if (backdropChanged && g_hwnd) {
         PostMessageW(g_hwnd, WM_APP_APPLY_BACKDROP, 0, 0);
     }
+    ApplyActivityPriorityOverrides();
 }
 
 void EnableBlurBehind(HWND hwnd) {
@@ -22532,69 +22602,83 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
     return activity;
 }
 
+// Declares which built-in sources are live right now (the conditions are the
+// historical ones, unchanged); the activity engine decides the order.
 std::vector<IslandKind> ChooseActivities(const SharedState& state, const Settings& settings, double now) {
-    std::vector<IslandKind> activities;
+    std::vector<Activities::SourceCandidate> live;
+    live.reserve(16);
+    // Transient: the event's expiry doubles as its revision, so a new event of
+    // the same kind (a new expiry) resurfaces after a dismiss. Persistent: no expiry.
+    auto add = [&](IslandKind kind, double expiresAt) {
+        const BuiltInActivity* b = FindBuiltInActivity(kind);
+        if (!b) return;
+        const bool transient = b->lifetime == Activities::Lifetime::Transient;
+        live.push_back({(int)kind, b->id, transient ? expiresAt : 0.0, b->lifetime, transient ? expiresAt : 0.0});
+    };
 
     if (settings.quickLookup && state.lookup.active && now < state.lookup.expiresAt) {
-        activities.push_back(IslandKind::Lookup);
+        add(IslandKind::Lookup, state.lookup.expiresAt);
     }
-
     if (settings.songRecognition && state.songId.active && now < state.songId.expiresAt) {
-        activities.push_back(IslandKind::SongId);
+        add(IslandKind::SongId, state.songId.expiresAt);
     }
-
     if (state.clipboard.active && now < state.clipboard.expiresAt) {
-        activities.push_back(IslandKind::Clipboard);
+        add(IslandKind::Clipboard, state.clipboard.expiresAt);
     }
     // settings.capsLock is checked here, like every other module above and below.
     // Leaving it out was what made the Caps Lock toggle not actually work: the
     // handler gate stopped the nudge but the pill was still selected and drawn.
     if (settings.capsLock && state.capsLock.active && now < state.capsLock.expiresAt) {
-        activities.push_back(IslandKind::CapsLock);
+        add(IslandKind::CapsLock, state.capsLock.expiresAt);
     }
     if (state.device.active && now < state.device.expiresAt) {
-        activities.push_back(IslandKind::Device);
+        add(IslandKind::Device, state.device.expiresAt);
     }
     if (settings.bluetoothIndicator && state.bluetoothDevice.active &&
         now < state.bluetoothDevice.expiresAt) {
-        activities.push_back(IslandKind::Bluetooth);
+        add(IslandKind::Bluetooth, state.bluetoothDevice.expiresAt);
     }
     if (settings.doNotDisturbIndicator && state.doNotDisturb.active &&
         now < state.doNotDisturb.expiresAt) {
-        activities.push_back(IslandKind::DoNotDisturb);
+        add(IslandKind::DoNotDisturb, state.doNotDisturb.expiresAt);
     }
     if (settings.volume && state.volume.active && now < state.volume.expiresAt) {
-        activities.push_back(IslandKind::Volume);
+        add(IslandKind::Volume, state.volume.expiresAt);
     }
     if (settings.brightness && state.brightness.active && now < state.brightness.expiresAt) {
-        activities.push_back(IslandKind::Brightness);
+        add(IslandKind::Brightness, state.brightness.expiresAt);
     }
     if (state.notification.active && now < state.notification.expiresAt) {
-        activities.push_back(IslandKind::Notification);
+        add(IslandKind::Notification, state.notification.expiresAt);
     }
     if (settings.battery && state.battery.active && now < state.battery.expiresAt) {
-        activities.push_back(IslandKind::BatteryLow);
+        add(IslandKind::BatteryLow, state.battery.expiresAt);
     }
     if (settings.progress && state.progress.active) {
-        activities.push_back(IslandKind::Progress);
+        add(IslandKind::Progress, 0.0);
     }
     if (settings.timerEnabled &&
         ((state.timer.justFinished && now < state.timer.finishedExpiresAt) ||
          state.timer.active)) {
-        activities.push_back(IslandKind::Timer);
+        add(IslandKind::Timer, 0.0);
     }
     // Blocklisted sources stay off the island entirely (#114). Auto-expand was
     // already gated on MediaExpandBlocked, but with MediaAutoExpand off by
     // default that gate never fired — so "firefox.exe" in the list looked like
     // a no-op while the pill still switched to music mode.
     if (settings.media && state.media.available && !MediaExpandBlocked(state.media)) {
-        activities.push_back(IslandKind::Media);
+        add(IslandKind::Media, 0.0);
     }
 
+    Activities::ActivityManager& engine = ActivityEngine();
+    engine.Sync(live, now);
+    std::vector<IslandKind> activities;
+    for (const Activities::Activity& a : engine.Ranked(now)) {
+        if (a.origin == Activities::Origin::Source) activities.push_back((IslandKind)a.type);
+    }
     if (activities.empty()) {
         activities.push_back(IslandKind::Idle);
     }
-
     return activities;
 }
 
@@ -24481,6 +24565,21 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return 0;
 
         case WM_MBUTTONUP:
+            if (MiddleClickDismisses()) {
+                // Dismisses the transient alert in front (volume, notification, device...);
+                // ongoing activities (media, timer, downloads) are never dismissed.
+                std::vector<IslandKind> kinds;
+                {
+                    std::lock_guard lock(g_stateMutex);
+                    kinds = ChooseActivities(g_state, g_settings, NowSeconds());
+                }
+                const BuiltInActivity* front = kinds.empty() ? nullptr : FindBuiltInActivity(kinds[0]);
+                if (front && ActivityEngine().Dismiss(front->id)) {
+                    g_layoutDirty = true;
+                    PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
+                }
+                return 0;
+            }
             ToggleEndpointMute();
             return 0;
 

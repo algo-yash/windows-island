@@ -63,7 +63,7 @@ if /i "%CONFIG%"=="debug" (
     set "LFLAGS=%LFLAGS% /OPT:REF /OPT:ICF"
 )
 
-set "SHARED_SRC=wh_shim.cpp StartupManager.cpp SettingsBackup.cpp zip_store.cpp file_util.cpp version_check.cpp semver.cpp json_lite.cpp crypto_util.cpp http_client.cpp UpdateManager.cpp"
+set "SHARED_SRC=wh_shim.cpp StartupManager.cpp SettingsBackup.cpp zip_store.cpp file_util.cpp version_check.cpp semver.cpp json_lite.cpp crypto_util.cpp http_client.cpp UpdateManager.cpp Core\ActivityManager.cpp"
 set "APP_SRC=island.cpp standalone_main.cpp settings_dialog.cpp update_ui.cpp %SHARED_SRC%"
 set "LIBS=ole32.lib oleaut32.lib shcore.lib d2d1.lib dwrite.lib dwmapi.lib gdi32.lib user32.lib shell32.lib runtimeobject.lib windowscodecs.lib setupapi.lib winhttp.lib pdh.lib winmm.lib advapi32.lib uuid.lib kernel32.lib comctl32.lib comdlg32.lib"
 

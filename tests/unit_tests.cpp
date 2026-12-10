@@ -10,7 +10,9 @@
 #include <vector>
 
 #include <map>
+#include <thread>
 
+#include "../Core/ActivityManager.h"
 #include "../SettingsBackup.h"
 #include "../StartupManager.h"
 #include "../UpdateManager.h"
@@ -751,6 +753,159 @@ int DownloadCommand(const std::wstring& url, const std::wstring& out) {
     return r.error.empty() && r.status == 200 ? 0 : 1;
 }
 
+// ── Activity engine ──────────────────────────────────────────────────────────
+using Activities::ActivityManager;
+using Activities::Lifetime;
+using Activities::SourceCandidate;
+
+enum : int { kMedia = 1, kProgress = 2, kTimer = 3, kBluetooth = 4, kVolume = 5, kNotification = 6, kExternal = 7 };
+
+std::string Ids(const std::vector<Activities::Activity>& v) {
+    std::string s;
+    for (const auto& a : v) s += (s.empty() ? "" : ",") + a.id;
+    return s;
+}
+
+void TestActivityEngine() {
+    printf("activities: priority engine\n");
+    ActivityManager m;
+    // Defaults mirror island.cpp's historical order (lower = more important).
+    m.SetDefaultPriority(kBluetooth, 50);
+    m.SetDefaultPriority(kVolume, 70);
+    m.SetDefaultPriority(kNotification, 90);
+    m.SetDefaultPriority(kProgress, 110);
+    m.SetDefaultPriority(kTimer, 120);
+    m.SetDefaultPriority(kMedia, 130);
+    m.SetDefaultPriority(kExternal, 115);
+
+    SourceCandidate media{kMedia, "media", 0, Lifetime::Persistent, 0};
+    SourceCandidate dl{kProgress, "progress", 0, Lifetime::Persistent, 0};
+    SourceCandidate bt{kBluetooth, "bluetooth", 15.0, Lifetime::Transient, 15.0};
+    SourceCandidate note{kNotification, "notification", 18.0, Lifetime::Transient, 18.0};
+
+    // Music + download running.
+    m.Sync({media, dl}, 1.0);
+    CHECK(Ids(m.Ranked(1.0)) == "progress,media");
+    // Bluetooth disconnect and a notification arrive: Bluetooth takes over, nothing is lost.
+    m.Sync({media, dl, bt, note}, 10.0);
+    CHECK(Ids(m.Ranked(10.0)) == "bluetooth,notification,progress,media");
+    // Alerts expire: back to the previous activities.
+    CHECK(Ids(m.Ranked(20.0)) == "progress,media");
+    m.Sync({media, dl}, 20.0);
+    CHECK(m.Size() == 2);
+
+    // Configurable priorities.
+    m.SetPriorityOverride(kMedia, 1);
+    CHECK(Ids(m.Ranked(21.0)) == "media,progress");
+    m.ClearPriorityOverrides();
+    CHECK(m.PriorityOf(kMedia) == 130 && m.PriorityOf(999) == 1000);
+
+    // Dismiss: hides this occurrence only; a new occurrence (new revision) shows again.
+    SourceCandidate vol{kVolume, "volume", 30.0, Lifetime::Transient, 30.0};
+    m.Sync({media, dl, vol}, 25.0);
+    CHECK(m.Ranked(25.0).front().id == "volume");
+    CHECK(m.Dismiss("volume"));
+    CHECK(Ids(m.Ranked(25.5)) == "progress,media");
+    m.Sync({media, dl, vol}, 26.0);
+    CHECK(Ids(m.Ranked(26.0)) == "progress,media");  // same occurrence stays dismissed
+    vol.revision = vol.expiresAt = 40.0;
+    m.Sync({media, dl, vol}, 27.0);
+    CHECK(m.Ranked(27.0).front().id == "volume");  // new volume change resurfaces
+    CHECK(!m.Dismiss("media"));                     // persistent work cannot be dismissed
+
+    // Suspend / resume.
+    CHECK(m.Suspend("progress"));
+    CHECK(Ids(m.Ranked(28.0)) == "volume,media");
+    CHECK(m.Resume("progress"));
+    CHECK(Ids(m.Ranked(28.0)) == "volume,progress,media");
+
+    // Posted (external) activities: lifecycle and expiry.
+    Activities::Activity ext;
+    ext.id = "build-001";
+    ext.type = kExternal;
+    ext.title = "Building";
+    ext.progress = 10;
+    ext.lifetime = Lifetime::Persistent;
+    CHECK(m.Post(ext, 29.0));
+    CHECK(Ids(m.Ranked(29.0)) == "volume,progress,build-001,media");
+    CHECK(m.Update("build-001", "Building", "Release", 67, 0, 30.0));
+    auto ranked = m.Ranked(30.0);
+    CHECK(ranked.size() == 4 && ranked[2].progress == 67 && ranked[2].subtitle == "Release");
+    m.Sync({media, dl}, 31.0);  // source sync leaves posted activities alone
+    CHECK(Ids(m.Ranked(31.0)) == "progress,build-001,media");
+    CHECK(!m.Update("media", "x", "y", 1, 0, 31.0));  // cannot hijack a built-in
+    Activities::Activity clash = ext;
+    clash.id = "media";
+    CHECK(!m.Post(clash, 31.0));
+    CHECK(m.Complete("build-001") && !m.Cancel("build-001"));
+    Activities::Activity temp = ext;
+    temp.id = "toast";
+    temp.lifetime = Lifetime::Transient;
+    temp.expiresAt = 35.0;
+    CHECK(m.Post(temp, 32.0));
+    CHECK(m.Ranked(34.0).size() == 3);
+    CHECK(m.Ranked(36.0).size() == 2 && m.Size() == 2);  // expired posted activity purged
+
+    // Ties: most recently updated first.
+    ActivityManager t;
+    t.SetDefaultPriority(1, 10);
+    t.Sync({{1, "a", 0, Lifetime::Persistent, 0}}, 1.0);
+    t.Sync({{1, "a", 0, Lifetime::Persistent, 0}, {1, "b", 0, Lifetime::Persistent, 0}}, 2.0);
+    CHECK(Ids(t.Ranked(3.0)) == "b,a");
+
+    // Bounded: capacity 3, persistent work is never evicted, less important transients are.
+    ActivityManager small(3);
+    small.SetDefaultPriority(1, 10);
+    small.SetDefaultPriority(2, 50);
+    small.SetDefaultPriority(3, 90);
+    small.Sync({{1, "p1", 0, Lifetime::Persistent, 0}, {1, "p2", 0, Lifetime::Persistent, 0},
+                {3, "low", 99, Lifetime::Transient, 99}}, 1.0);
+    Activities::Activity urgent;
+    urgent.id = "urgent";
+    urgent.type = 2;
+    CHECK(small.Post(urgent, 2.0));                     // evicts "low"
+    CHECK(Ids(small.Ranked(2.0)) == "p1,p2,urgent");
+    Activities::Activity unimportant = urgent;
+    unimportant.id = "x";
+    unimportant.type = 3;
+    CHECK(!small.Post(unimportant, 3.0));               // would only evict more important work
+    CHECK(small.Size() == 3);
+
+    // Behaviour preservation: with strictly increasing default priorities in the
+    // old if-chain order, every subset of the 14 built-in sources ranks exactly
+    // in if-chain order (the old ChooseActivities() result).
+    {
+        const int kCount = 14;
+        bool allMatch = true;
+        for (int mask = 1; mask < (1 << kCount) && allMatch; ++mask) {
+            ActivityManager e;
+            std::vector<SourceCandidate> live;
+            std::string expected;
+            for (int i = 0; i < kCount; ++i) {
+                e.SetDefaultPriority(100 + i, (i + 1) * 10);
+                if (mask & (1 << i)) {
+                    const bool persistent = i >= 11;  // progress, timer, media
+                    live.push_back({100 + i, "k" + std::to_string(i), persistent ? 0 : 50.0,
+                                    persistent ? Lifetime::Persistent : Lifetime::Transient, persistent ? 0 : 50.0});
+                    expected += (expected.empty() ? "" : ",") + ("k" + std::to_string(i));
+                }
+            }
+            std::reverse(live.begin(), live.end());  // input order must not matter
+            e.Sync(live, (double)(mask % 7));
+            allMatch = Ids(e.Ranked(10.0)) == expected;
+        }
+        CHECK(allMatch);
+    }
+
+    // Concurrency: render thread and window thread both sync/rank.
+    ActivityManager shared;
+    std::thread a([&] { for (int i = 0; i < 20000; ++i) shared.Sync({media, dl, {kVolume, "volume", i + 1.0, Lifetime::Transient, (double)i}}, i); });
+    std::thread b([&] { for (int i = 0; i < 20000; ++i) shared.Ranked(i); });
+    a.join();
+    b.join();
+    CHECK(shared.Size() == 3);
+}
+
 // --handoff <setup.exe> <version>: the real update path minus the network. The
 // installer bytes are served by FakeTransport under a GitHub URL, then
 // Download -> SHA-256 -> VerifyAndLaunch(DefaultLauncher) start the real
@@ -813,6 +968,7 @@ int wmain(int argc, wchar_t** argv) {
     TestDownload();
     TestVerifyAndLaunch();
     TestAuthenticode();
+    TestActivityEngine();
     if (network) TestNetwork();
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
