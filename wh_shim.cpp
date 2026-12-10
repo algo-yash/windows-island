@@ -8,12 +8,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <fstream>
 #include <map>
 #include <mutex>
 #include <string>
 #include <unordered_map>
 
+#include "Diagnostics/Logger.h"
 #include "file_util.h"
 
 using FileUtil::Utf8ToWide;
@@ -191,6 +193,7 @@ int DefaultIntSetting(const wchar_t* name) {
         {L"Modules.SongRecognition", 1},
         {L"Shortcuts.HideShowHotkeyEnabled", 1},
         {L"Updates.AutoCheck", 1},
+        {L"Diagnostics.CrashDumps", 1},
     };
     auto it = defaults.find(name);
     return it == defaults.end() ? 0 : it->second;
@@ -258,24 +261,26 @@ bool Wh_GetModStoragePath(wchar_t* path, size_t pathSize) {
     return true;
 }
 
+// Routed to the rotating structured log (Diagnostics/Logger). The Windhawk API
+// has no levels, so failures are recognised by wording and logged as WARN.
 void Wh_Log(const wchar_t* format, ...) {
     wchar_t buf[2048];
     va_list args;
     va_start(args, format);
     _vsnwprintf_s(buf, _TRUNCATE, format, args);
     va_end(args);
-    OutputDebugStringW(buf);
-    OutputDebugStringW(L"\r\n");
+    std::wstring dir;
     {
         std::lock_guard<std::mutex> lock(g_shimMutex);
         InitConfigDir();
-        std::ofstream f(WideToUtf8(g_configDir + L"log.txt"),
-                        std::ios::binary | std::ios::app);
-        if (f) {
-            std::string line = WideToUtf8(buf) + "\r\n";
-            f.write(line.data(), (std::streamsize)line.size());
-        }
+        dir = g_configDir;
     }
+    Log::Init(dir + L"Logs\\");
+    std::wstring lower = buf;
+    for (auto& c : lower) c = (wchar_t)towlower(c);
+    const bool problem = lower.find(L"fail") != std::wstring::npos || lower.find(L"error") != std::wstring::npos ||
+                         lower.find(L"exception") != std::wstring::npos || lower.find(L"denied") != std::wstring::npos;
+    Log::Write(problem ? Log::Level::Warn : Log::Level::Info, buf);
 }
 
 // ── Standalone-only extensions ────────────────────────────────────────────────

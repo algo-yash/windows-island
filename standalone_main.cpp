@@ -19,6 +19,8 @@
 #include <cwchar>
 #include <string>
 
+#include "Diagnostics/CrashHandler.h"
+#include "Diagnostics/Logger.h"
 #include "StartupManager.h"
 #include "update_ui.h"
 #include "resources/resource.h"
@@ -51,7 +53,44 @@ struct Options {
     bool settings = false;
     bool quit = false;
     std::wstring debugManifest;  // --debug-update-manifest=<file> (debug builds only)
+    bool debugCrash = false;     // --debug-crash (debug builds only)
 };
+
+// Logging, crash handling and a one-line startup record.
+void StartDiagnostics() {
+    const std::wstring config = Shim_ConfigDir();
+    Log::Init(config + L"Logs\\");
+    {
+        const wchar_t* level = Wh_GetStringSetting(L"Diagnostics.LogLevel");
+        Log::SetLevel(Log::ParseLevel(level));
+        Wh_FreeStringSetting(level);
+    }
+    // Last start time, to notice a crash since then.
+    const int lastStartLow = Wh_GetIntValue(L"LastStartLow", 0), lastStartHigh = Wh_GetIntValue(L"LastStartHigh", 0);
+    const unsigned long long lastStart = ((unsigned long long)(unsigned)lastStartHigh << 32) | (unsigned)lastStartLow;
+    CrashHandler::Install(config + L"Logs\\", Wh_GetIntSetting(L"Diagnostics.CrashDumps") != 0);
+
+    // Builds before 1.4 logged to log.txt without redaction (track titles,
+    // Bluetooth device names, city): remove it.
+    if (DeleteFileW((config + L"log.txt").c_str()))
+        Log::Write(Log::Level::Info, L"Removed the old unredacted log.txt.");
+
+    UINT awareness = 0;
+    using Fn = DPI_AWARENESS_CONTEXT(WINAPI*)();
+    if (auto get = (Fn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetThreadDpiAwarenessContext")) {
+        using AwFn = int(WINAPI*)(DPI_AWARENESS_CONTEXT);
+        if (auto aw = (AwFn)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAwarenessFromDpiAwarenessContext"))
+            awareness = (UINT)aw(get());
+    }
+    Log::Writef(Log::Level::Info, L"Start: version %s, %d monitor(s), DPI awareness %u, pid %lu.", DI_VERSION_WSTRING,
+                GetSystemMetrics(SM_CMONITORS), awareness, GetCurrentProcessId());
+    if (lastStart && CrashHandler::CountDumpsSince(lastStart) > 0)
+        Log::Write(Log::Level::Warn, L"The previous run ended with a crash; a minidump is in the Logs folder.");
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    Wh_SetIntValue(L"LastStartLow", (int)now.dwLowDateTime);
+    Wh_SetIntValue(L"LastStartHigh", (int)now.dwHighDateTime);
+}
 
 Options ParseOptions() {
     Options o;
@@ -63,6 +102,7 @@ Options ParseOptions() {
         else if (_wcsicmp(argv[i], L"--quit") == 0) o.quit = true;
 #ifdef _DEBUG
         else if (_wcsnicmp(argv[i], L"--debug-update-manifest=", 24) == 0) o.debugManifest = argv[i] + 24;
+        else if (_wcsicmp(argv[i], L"--debug-crash") == 0) o.debugCrash = true;
 #endif
     }
     if (argv) LocalFree(argv);
@@ -222,6 +262,11 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
 
     // STA on the UI thread for the common file dialogs and ShellExecute.
     const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+    StartDiagnostics();
+#ifdef _DEBUG
+    if (opt.debugCrash) *(volatile int*)nullptr = 0;  // exercises the crash handler
+#endif
 
     if (opt.autostart) {
         int delay = Wh_GetIntSetting(L"General.StartupDelaySeconds");

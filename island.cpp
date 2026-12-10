@@ -6665,7 +6665,7 @@ void HandleBluetoothConnected(
         return;
     }
 
-    Wh_Log(L"Bluetooth: connected - %s", name.c_str());
+    Wh_Log(L"Bluetooth: device connected.");  // name not logged (privacy)
 
     const uint64_t myGeneration = ++g_bluetoothConnectGeneration;
     const std::wstring deviceId = info.Id().c_str();
@@ -6747,7 +6747,7 @@ void HandleBluetoothDisconnected(
         name = L"Bluetooth Device";
     }
 
-    Wh_Log(L"Bluetooth: disconnected - %s", name.c_str());
+    Wh_Log(L"Bluetooth: device disconnected.");  // name not logged (privacy)
 
     BluetoothDeviceSnapshot snapshot;
     snapshot.active = true;
@@ -7346,7 +7346,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
             }
         }
 
-        Wh_Log(L"Weather: Requesting weather from wttr.in/host: wttr.in, path: %s", url.c_str());
+        Wh_Log(L"Weather: requesting from wttr.in.");  // path contains the city (privacy)
         std::string wRes = HttpGet(L"wttr.in", url.c_str(), true);
 
         bool weatherCommitted = false;
@@ -7450,8 +7450,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
 
                 std::wstring finalCity = cityOverride.empty() ? cityLabel : cityOverride;
                 if (weatherCommitted) {
-                    Wh_Log(L"Weather parsed success: city=%s, temp=%.1f, feelsLike=%s, humidity=%s%%, desc=%s",
-                           finalCity.c_str(), temp, feelsLike.c_str(), humidity.c_str(), desc.c_str());
+                    Wh_Log(L"Weather: parsed response.");  // city/conditions not logged (privacy)
                 } else {
                     Wh_Log(L"Weather: response had no usable reading, keeping previous data.");
                 }
@@ -8787,7 +8786,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
         {
             LyricsSnapshot cached;
             if (LyricsCache::Lookup(cacheKeys, diskCacheOn, title, artist, &cached)) {
-                Wh_Log(L"Lyrics: cache hit for %s - %s", artist.c_str(), title.c_str());
+                Wh_Log(L"Lyrics: cache hit.");  // track not logged (privacy)
                 std::lock_guard lock(g_stateMutex);
                 if (g_state.media.title == title && g_state.media.artist == artist) {
                     g_state.lyrics = std::move(cached);
@@ -8805,7 +8804,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
         }
 
         const int durationSec = endTicks > 0 ? static_cast<int>(endTicks / 10000000.0 + 0.5) : 0;
-        Wh_Log(L"Lyrics: requesting %s - %s (attempt %d)", artist.c_str(), title.c_str(), failCount + 1);
+        Wh_Log(L"Lyrics: requesting (attempt %d).", failCount + 1);  // track not logged (privacy)
 
         LyricsPick pick;
         bool definitive = true;
@@ -8824,7 +8823,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
         } else if (definitive) {
             snap.notFound = true;   // LRCLIB really has nothing for this track
             failCount = 0;
-            Wh_Log(L"Lyrics: genuinely no lyrics for %s - %s", artist.c_str(), title.c_str());
+            Wh_Log(L"Lyrics: no lyrics found for the current track.");
         } else {
             // Network / 429 / 5xx: NOT "not found". Back off and retry.
             ++failCount;

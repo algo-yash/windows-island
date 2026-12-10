@@ -42,7 +42,8 @@ std::wstring LastErrorText(unsigned long code) {
 
 bool ReadAll(const std::wstring& path, std::string* out, size_t maxBytes, std::wstring* err) {
     out->clear();
-    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+    // FILE_SHARE_WRITE: also readable while another handle appends (the live log).
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         if (err) *err = L"Cannot open " + path + L": " + LastErrorText(GetLastError());

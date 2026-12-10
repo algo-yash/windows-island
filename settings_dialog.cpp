@@ -18,6 +18,9 @@
 #include "UpdateManager.h"
 #include "ui_util.h"
 #include "update_ui.h"
+#include "Diagnostics/CrashHandler.h"
+#include "Diagnostics/DiagnosticsExport.h"
+#include "Diagnostics/Logger.h"
 #include "StartupManager.h"
 #include "version.h"
 #include "wh_shim.h"
@@ -227,6 +230,9 @@ enum : UINT {
     kIdRestore = 0x403,
     kIdOpenFolder = 0x404,
     kIdCheckUpdates = 0x405,
+    kIdOpenLogs = 0x406,
+    kIdExportDiagnostics = 0x407,
+    kIdHealth = 0x408,
 };
 
 #define CHANNEL_OPTS L"stable|Stable (recommended);beta|Beta (early access, may be less stable)"
@@ -242,6 +248,9 @@ struct SystemTabState {
     HWND channel = nullptr;
     std::vector<std::wstring> channelValues;
     HWND updateStatus = nullptr;
+    HWND logLevel = nullptr;
+    std::vector<std::wstring> logLevelValues;
+    HWND crashDumps = nullptr;
 };
 SystemTabState g_systemTab;
 
@@ -595,7 +604,7 @@ void BuildSystemTab() {
     RuntimeTab& rt = g_tabs[kSystemTabIndex];
     if (!rt.viewport) return;
     const int viewW = 580;
-    rt.contentH = 440;
+    rt.contentH = 600;
     rt.content = CreateForwardingStatic(rt.viewport, 0, 0, viewW, rt.contentH, WS_VISIBLE | SS_NOTIFY);
     HWND c = rt.content;
 
@@ -653,6 +662,29 @@ void BuildSystemTab() {
         EnableWindow(g_systemTab.autoUpdate, FALSE);
         EnableWindow(g_systemTab.channel, FALSE);
     }
+
+    const int dy = uy + 136;
+    MakeLabel(c, L"Diagnostics", kMarginX, dy, 200, 18);
+    MakeLabel(c, L"Log detail", kMarginX + 8, dy + 26, 180, 20);
+    g_systemTab.logLevel = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
+                                           kMarginX + 200, dy + 22, 200, 200, c, nullptr, nullptr, nullptr);
+    SendMessageW(g_systemTab.logLevel, WM_SETFONT, (WPARAM)UiFont(), TRUE);
+    g_systemTab.logLevelValues.clear();
+    AddChoices(g_systemTab.logLevel, L"error|Errors only;warn|Warnings;info|Normal (recommended);debug|Detailed",
+               g_systemTab.logLevelValues);
+    {
+        const wchar_t* v = Wh_GetStringSetting(L"Diagnostics.LogLevel");
+        SelectChoice(g_systemTab.logLevel, g_systemTab.logLevelValues, (v && *v) ? v : L"info");
+        Wh_FreeStringSetting(v);
+    }
+    g_systemTab.crashDumps = MakeButton(c, L"Save a crash report on this PC if Dynamic Island crashes", 0, kMarginX + 8,
+                                        dy + 54, viewW - 2 * kMarginX - 8, 22, BS_AUTOCHECKBOX);
+    SendMessageW(g_systemTab.crashDumps, BM_SETCHECK, Wh_GetIntSetting(L"Diagnostics.CrashDumps") ? BST_CHECKED : BST_UNCHECKED, 0);
+    MakeButton(c, L"Check app health", kIdHealth, kMarginX + 8, dy + 84, bw, bh);
+    MakeButton(c, L"Export diagnostics...", kIdExportDiagnostics, kMarginX + 8 + (bw + 6), dy + 84, bw, bh);
+    MakeButton(c, L"Open logs folder", kIdOpenLogs, kMarginX + 8 + 2 * (bw + 6), dy + 84, bw, bh);
+    MakeLabel(c, L"Logs and crash reports stay on this PC. Nothing is sent anywhere; you decide whether to share an export.",
+              kMarginX + 8, dy + 118, viewW - 2 * kMarginX - 8, 34);
 
     RefreshStartupStatus();
 }
@@ -789,6 +821,14 @@ void ApplySettings() {
                             SendMessageW(g_systemTab.autoUpdate, BM_GETCHECK, 0, 0) == BST_CHECKED ? L"true" : L"false");
         Wh_SetStringSetting(L"Updates.Channel", GetChoice(g_systemTab.channel, g_systemTab.channelValues).c_str());
     }
+    if (g_systemTab.logLevel) {
+        const std::wstring level = GetChoice(g_systemTab.logLevel, g_systemTab.logLevelValues);
+        const bool dumps = SendMessageW(g_systemTab.crashDumps, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        Wh_SetStringSetting(L"Diagnostics.LogLevel", level.c_str());
+        Wh_SetStringSetting(L"Diagnostics.CrashDumps", dumps ? L"true" : L"false");
+        Log::SetLevel(Log::ParseLevel(level.c_str()));
+        CrashHandler::SetWriteDumps(dumps);
+    }
     Wh_SaveSettings();
     WhTool_ModSettingsChanged();
 
@@ -879,6 +919,30 @@ void DoImport(HWND owner) {
         ReloadAllTabs();
     }
     MessageBoxW(owner, r.message.c_str(), L"Import settings", MB_OK | (r.ok ? MB_ICONINFORMATION : MB_ICONERROR));
+}
+
+void DoExportDiagnostics(HWND owner) {
+    wchar_t file[MAX_PATH * 4] = {};
+    wcsncpy_s(file, DiagnosticsExport::DefaultFileName().c_str(), _TRUNCATE);
+    OPENFILENAMEW ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = owner;
+    ofn.lpstrFilter = L"ZIP file (*.zip)\0*.zip\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = (DWORD)(sizeof(file) / sizeof(file[0]));
+    ofn.lpstrDefExt = L"zip";
+    ofn.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_OVERWRITEPROMPT;
+    if (!GetSaveFileNameW(&ofn)) return;
+    DiagnosticsExport::Options o;
+    o.includeSettings = MessageBoxW(owner,
+        L"Include your settings file?\n\nIt helps reproduce display problems but may contain your weather city and the text of custom widgets.",
+        L"Export diagnostics", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+    o.includeCrashDumps = MessageBoxW(owner,
+        L"Include crash reports (minidumps), if any?\n\nThey contain program state at the moment of a crash and can include fragments of what was on screen.",
+        L"Export diagnostics", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+    std::wstring msg;
+    const bool ok = DiagnosticsExport::Export(file, o, &msg);
+    MessageBoxW(owner, msg.c_str(), L"Export diagnostics", MB_OK | (ok ? MB_ICONINFORMATION : MB_ICONERROR));
 }
 
 void DoRestoreDefaults(HWND owner) {
@@ -1100,6 +1164,15 @@ LRESULT CALLBACK DlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case kIdExport: DoExport(hwnd); return 0;
                 case kIdImport: DoImport(hwnd); return 0;
                 case kIdRestore: DoRestoreDefaults(hwnd); return 0;
+                case kIdOpenLogs:
+                    ShellExecuteW(hwnd, L"open", (Shim_ConfigDir() + L"Logs").c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                    return 0;
+                case kIdHealth:
+                    MessageBoxW(hwnd, DiagnosticsExport::BuildReport().c_str(), L"Dynamic Island health", MB_OK | MB_ICONINFORMATION);
+                    return 0;
+                case kIdExportDiagnostics:
+                    DoExportDiagnostics(hwnd);
+                    return 0;
                 case kIdCheckUpdates:
                     UpdateUi::CheckNow(hwnd);
                     RefreshStartupStatus();

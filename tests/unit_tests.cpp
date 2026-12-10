@@ -13,6 +13,8 @@
 #include <thread>
 
 #include "../Core/ActivityManager.h"
+#include "../Diagnostics/DiagnosticsExport.h"
+#include "../Diagnostics/Logger.h"
 #include "../SettingsBackup.h"
 #include "../StartupManager.h"
 #include "../UpdateManager.h"
@@ -906,6 +908,67 @@ void TestActivityEngine() {
     CHECK(shared.Size() == 3);
 }
 
+// ── Diagnostics ──────────────────────────────────────────────────────────────
+void TestLoggerAndExport() {
+    printf("diagnostics: logger, rotation, redaction, export\n");
+    const std::wstring logDir = ConfigDir() + L"Logs\\";
+    Log::Init(logDir);  // the shim already did this on its first Wh_Log; idempotent
+    CHECK(Log::Directory() == logDir);
+
+    wchar_t profile[MAX_PATH] = {};
+    GetEnvironmentVariableW(L"USERPROFILE", profile, MAX_PATH);
+    const std::wstring redacted = Log::Redact(std::wstring(L"open ") + profile + L"\\Music\\a.mp3 failed");
+    CHECK(redacted == L"open %USERPROFILE%\\Music\\a.mp3 failed");
+
+    Log::SetLevel(Log::Level::Warn);
+    Log::Write(Log::Level::Info, L"hidden-info-line");
+    Log::Write(Log::Level::Warn, L"visible-warn-line\nwith newline");
+    Wh_Log(L"Shim: something failed (error 5)");  // routed through the shim as WARN
+    Log::SetLevel(Log::Level::Info);
+    Log::Flush();
+    std::string text;
+    CHECK(FileUtil::ReadAll(logDir + L"dynamic-island.log", &text, 8u << 20));  // readable while open
+    CHECK(text.find("hidden-info-line") == std::string::npos);
+    CHECK(text.find("WARN  [") != std::string::npos && text.find("visible-warn-line with newline") != std::string::npos);
+    CHECK(text.find("Shim: something failed") != std::string::npos);
+
+    Log::SetRotationLimitForTesting(4096);
+    for (int i = 0; i < 400; ++i) Log::Writef(Log::Level::Info, L"rotation filler line %d ................................", i);
+    Log::SetRotationLimitForTesting(1024 * 1024);
+    CHECK(FileUtil::Exists(logDir + L"dynamic-island.log.1"));
+    CHECK(FileUtil::Exists(logDir + L"dynamic-island.log.5"));
+    CHECK(!FileUtil::Exists(logDir + L"dynamic-island.log.6"));  // at most 5 rotated files
+
+    const std::wstring report = DiagnosticsExport::BuildReport();
+    CHECK(report.find(L"Version: " DI_VERSION_WSTRING) != std::wstring::npos);
+    CHECK(report.find(L"Windows: ") != std::wstring::npos && report.find(L"monitor:") != std::wstring::npos);
+    CHECK(report.find(L"Settings: valid") != std::wstring::npos);
+
+    Wh_SetStringSetting(L"Modules.WeatherCity", L"SecretTown");
+    Wh_SaveSettings();
+    const std::wstring zip = g_tempRoot + L"\\diag.zip";
+    std::wstring msg;
+    CHECK(DiagnosticsExport::Export(zip, {}, &msg));
+    std::vector<ZipStore::Entry> entries;
+    std::wstring err;
+    CHECK(ZipStore::Read(zip, &entries, &err));
+    bool hasReport = false, hasLog = false, hasSettings = false, leaksCity = false;
+    for (const auto& e : entries) {
+        hasReport |= e.name == "report.txt";
+        hasLog |= e.name == "logs/dynamic-island.log";
+        hasSettings |= e.name == "settings.ini";
+        leaksCity |= e.data.find("SecretTown") != std::string::npos;
+    }
+    CHECK(hasReport && hasLog && !hasSettings && !leaksCity);  // settings only with consent
+    DiagnosticsExport::Options withSettings;
+    withSettings.includeSettings = true;
+    CHECK(DiagnosticsExport::Export(zip, withSettings, &msg));
+    ZipStore::Read(zip, &entries, &err);
+    hasSettings = false;
+    for (const auto& e : entries) hasSettings |= e.name == "settings.ini";
+    CHECK(hasSettings);
+}
+
 // --handoff <setup.exe> <version>: the real update path minus the network. The
 // installer bytes are served by FakeTransport under a GitHub URL, then
 // Download -> SHA-256 -> VerifyAndLaunch(DefaultLauncher) start the real
@@ -969,6 +1032,7 @@ int wmain(int argc, wchar_t** argv) {
     TestVerifyAndLaunch();
     TestAuthenticode();
     TestActivityEngine();
+    TestLoggerAndExport();
     if (network) TestNetwork();
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
