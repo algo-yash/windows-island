@@ -7,10 +7,10 @@
 #pragma once
 
 #define DI_VERSION_MAJOR 1
-#define DI_VERSION_MINOR 4
+#define DI_VERSION_MINOR 5
 #define DI_VERSION_PATCH 0
-#define DI_VERSION_STRING "1.4.0"
-#define DI_VERSION_WSTRING L"1.4.0"
+#define DI_VERSION_STRING "1.5.0"
+#define DI_VERSION_WSTRING L"1.5.0"
 
 // SemVer pre-release suffix without the dash ("beta.1"), set by CI for beta
 // tags (v1.5.0-beta.1). Empty for stable builds. The numeric parts above stay

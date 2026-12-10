@@ -44,7 +44,7 @@ Silent install (used by the updater):
 `scripts\test-installer.ps1` runs install → upgrade → downgrade guard →
 uninstall → reinstall against the real per-user location (it closes a running
 copy; settings are checked to be untouched). Build the upgrade test package first:
-`scripts\build-installer.ps1 -Version 1.4.1 -OutputName DynamicIsland-Setup-x64-upgradetest`.
+`scripts\build-installer.ps1 -Version 1.5.1 -OutputName DynamicIsland-Setup-x64-upgradetest`.
 
 ## Run
 

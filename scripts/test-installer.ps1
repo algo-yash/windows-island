@@ -2,7 +2,7 @@
 #
 # WARNING: installs/uninstalls the real per-user copy and closes any running
 # Dynamic Island. Settings in %LOCALAPPDATA%\DynamicIslandForWindows are
-# checked to be untouched throughout. Ends with 1.4.x installed and running,
+# checked to be untouched throughout. Ends with the built version installed and running,
 # Start with Windows ON.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\test-installer.ps1
@@ -20,6 +20,11 @@ $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{59B0E1D
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $approvedKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 $startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
+# Versions: the built app's, and the upgrade-test installer's (build it with
+# build-installer.ps1 -Version <patch+1> -OutputName DynamicIsland-Setup-x64-upgradetest).
+$vi = (Get-Item (Join-Path $root "build\release\dynamic-island.exe")).VersionInfo
+$v0 = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart)"
+$v1 = "$($vi.FileMajorPart).$($vi.FileMinorPart).$($vi.FileBuildPart + 1)"
 
 $script:pass = 0; $script:fail = 0
 function Check($cond, $msg) { if ($cond) { $script:pass++; Write-Host "  ok   $msg" } else { $script:fail++; Write-Host "  FAIL $msg" } }
@@ -68,14 +73,14 @@ $code = RunSetup $Setup @() "1-install.log"
 Check ($code -eq 0) "setup exit code 0 (got $code)"
 Check (@($before | Where-Object { -not $_.HasExited -and (Get-Process -Id $_.Id -ErrorAction SilentlyContinue) }).Count -eq 0) "previously running copy was closed"
 Check (Test-Path $exe) "exe installed under LocalAppData\Programs"
-Check ((InstalledVersion) -eq "1.4.0") "uninstall entry version 1.4.0 (got $(InstalledVersion))"
+Check ((InstalledVersion) -eq $v0) "uninstall entry version $v0 (got $(InstalledVersion))"
 Check ((RunValue) -eq "`"$exe`" --autostart") "startup entry written in the app's own format"
 Check (Test-Path "$startMenu\Dynamic Island for Windows.lnk") "Start menu shortcut"
 Check (Test-Path "$startMenu\Dynamic Island Settings.lnk") "Start menu Settings shortcut"
 Check ((Get-Content "$logDir\1-install.log" -Raw) -match "Administrative install mode: No") "installed without admin rights"
 Check ((DataHash) -eq $data0) "settings untouched"
 
-Write-Host "`n[2] silent upgrade to 1.4.1 with /RELAUNCH while running"
+Write-Host "`n[2] silent upgrade to $v1 with /RELAUNCH while running"
 Start-Process $exe; WaitFor { (Running).Count -ge 1 }; Start-Sleep -Seconds 2
 $oldPid = (Running)[0].Id
 DisableInTaskManager
@@ -84,17 +89,17 @@ Check ($code -eq 0) "setup exit code 0 (got $code)"
 Check ($null -eq (Get-Process -Id $oldPid -ErrorAction SilentlyContinue)) "running copy closed for the upgrade"
 WaitFor { (Running).Count -ge 1 }
 Check ((Running).Count -eq 1) "relaunched after upgrade (exactly one process)"
-Check ((InstalledVersion) -eq "1.4.1") "version now 1.4.1"
-Check ((Get-Content "$logDir\2-upgrade.log" -Raw) -match "Previous version: 1.4.0") "detected previous version"
+Check ((InstalledVersion) -eq $v1) "version now $v1"
+Check ((Get-Content "$logDir\2-upgrade.log" -Raw) -match "Previous version: $([regex]::Escape($v0))") "detected previous version"
 Check (@(Get-ChildItem $startMenu -Filter "Dynamic Island*.lnk").Count -eq 2) "no duplicate shortcuts"
 Check ((RunValue) -eq "`"$exe`" --autostart") "startup entry unchanged on upgrade"
 Check ($null -ne (ApprovedValue) -and ((ApprovedValue)[0] -band 1)) "Task Manager 'disabled' choice kept by the silent upgrade"
 Check ((DataHash) -eq $data0) "settings untouched"
 
-Write-Host "`n[3] downgrade 1.4.1 -> 1.4.0 is refused in silent mode"
+Write-Host "`n[3] downgrade $v1 -> $v0 is refused in silent mode"
 $code = RunSetup $Setup @() "3-downgrade.log"
 Check ($code -ne 0) "setup refused (exit $code)"
-Check ((InstalledVersion) -eq "1.4.1") "still 1.4.1"
+Check ((InstalledVersion) -eq $v1) "still $v1"
 Check ((Running).Count -eq 1) "running copy left alone"
 
 Write-Host "`n[4] silent uninstall"

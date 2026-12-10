@@ -1,6 +1,6 @@
 # build-installer.ps1 - compiles installer\DynamicIsland.iss with Inno Setup 6.
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 [-Version 1.4.1]
+#   powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 [-Version 1.5.1]
 #
 # Requires build\release\dynamic-island.exe (run build.bat release first) and
 # Inno Setup 6 (winget install JRSoftware.InnoSetup). -Version overrides the

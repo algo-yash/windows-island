@@ -3,7 +3,7 @@
 ; Build: powershell -File scripts\build-installer.ps1   (or ISCC installer\DynamicIsland.iss)
 ; The version is read from the built exe's VERSIONINFO (which comes from
 ; version.h), so there is a single source of truth. Override for testing with
-; ISCC /DAppVersion=1.4.1.
+; ISCC /DAppVersion=1.5.1.
 ;
 ; Design:
 ;  - Never needs admin: PrivilegesRequired=lowest, installs to

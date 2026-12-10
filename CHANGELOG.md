@@ -4,7 +4,7 @@ All notable changes, enhancements, and bug fixes for **Dynamic Island for Window
 
 ---
 
-## [Unreleased] — standalone application
+## [1.5.0] — 2026-12-11 — standalone application
 
 - Installer: *Start Dynamic Island when I sign in* is ticked by default. It also clears a stale "disabled" flag left in Task Manager, so the entry really runs at sign-in. Running a newer installer yourself shows and lets you change your current choice; automatic updates never change it.
 
