@@ -92,11 +92,6 @@ Tested on Windows 11 24H2 at 150 % scaling; other versions follow from the APIs 
 
 The original Windhawk mod and its README live on: [dynamic-island-for-windows.wh.cpp](dynamic-island-for-windows.wh.cpp), [docs/WINDHAWK_MOD_README.md](docs/WINDHAWK_MOD_README.md).
 
-## Credits
-
-Dynamic Island for Windows was created as a Windhawk mod by **Himanshu ([devcode90](https://github.com/devcode90))**, with major contributions from
-[Sarthak Singh](https://github.com/sarthakaksh), [ciizerr](https://github.com/ciizerr), [ChrisSch-dev](https://github.com/ChrisSch-dev),
-[thevioletto](https://github.com/thevioletto), [David Ravelo](https://github.com/DavidRaveloU) and [Retr0dev-jpg](https://github.com/Retr0dev-jpg)
-(details in [docs/WINDHAWK_MOD_README.md](docs/WINDHAWK_MOD_README.md)). This repository packages it as a standalone Windows application.
+## License
 
 MIT License — see [LICENSE](LICENSE).

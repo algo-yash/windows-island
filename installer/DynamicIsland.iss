@@ -39,7 +39,7 @@
 #define AppPublisher "Dynamic Island for Windows contributors"
 ; build-installer.ps1 passes /DAppURL=https://github.com/<owner>/<repo> from DI_UPDATE_REPO.
 #ifndef AppURL
-  #define AppURL "https://github.com/devcode90/Dynamic-Island-for-Windows"
+  #define AppURL "https://github.com/algo-yash/windows-island"
 #endif
 ; Never change AppId: it is how upgrades find the previous installation.
 #define AppId "{{59B0E1DC-3ECB-445B-9978-96E000852F17}"

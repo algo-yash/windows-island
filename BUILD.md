@@ -92,4 +92,4 @@ Files live in `%LOCALAPPDATA%\DynamicIslandForWindows\`:
 
 ## Source of truth
 
-<https://github.com/devcode90/Dynamic-Island-for-Windows> (MIT).
+<https://github.com/algo-yash/windows-island> (MIT).

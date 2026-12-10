@@ -256,8 +256,8 @@ The island is no longer a flat coloured shape. It is now built as a layered mate
   * **Restricted App Launching (`clickedAlbumArt`):** Clicking on the song title, artist, waveform, or background no longer triggers `OpenRelevantApp()`. The source application is now strictly opened ONLY when the user clicks directly on the square Album Art image (`clickedAlbumArt`) in either expanded or collapsed media mode.
   * **Unified Button Hit-Testing:** Standardized playback button hit-testing (`cmd 0, 1, 2`) across both `WM_LBUTTONDOWN` and `WM_LBUTTONUP` (`cy = 56.0f`), ensuring smooth and responsive interaction whether using floating Apple pill style or top-attached macOS Notch style.
 
-#### 🎵 Community Fork Integration: Album Title Support, Weather Word Wrapping & Stability Enhancements (ChrisSch-dev Fork Analysis & Integration)
-* **Overview:** Analyzed and integrated key features and stability fixes from `ChrisSch-dev`'s community fork (`dynamic-island-for-windows.wh-fork.cpp`), adding full credit to the mod readme (`// ==WindhawkModReadme==`).
+#### 🎵 Community Fork Integration: Album Title Support, Weather Word Wrapping & Stability Enhancements
+* **Overview:** Analyzed and integrated key features and stability fixes from a community fork (`dynamic-island-for-windows.wh-fork.cpp`).
 * **Features & Improvements Added:**
   * **Album Title Display (`albumTitle`):** Extracted `properties.AlbumTitle()` from WinRT media sessions and integrated `albumTitle` into `MediaSnapshot`. When playing media with album information, the album title is now displayed cleanly with subtle opacity below the artist name in expanded media mode.
   * **Intelligent Weather Description Word Wrapping:** Upgraded `DrawWeatherDashboard()` description rendering from plain single-line `DrawTextW` to `IDWriteTextFormat` with word wrapping (`DWRITE_WORD_WRAPPING_WRAP`) and dynamic font sizing (`9.8f` to `13.5f` based on description character length), preventing long weather summaries from overflowing or clipping outside the expanded weather panel.

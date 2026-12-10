@@ -29,13 +29,12 @@ Every pull request must keep `build.bat release test` green; CI runs it for Rele
 
 ## Rules
 
-1. **Don't break other people's features.** Refine and improve; remove only with a clear reason in the PR.
+1. **Don't break existing features.** Refine and improve; remove only with a clear reason in the PR.
 2. **Keep the island light.** No polling where an event exists; no work on the render thread that can block; no allocations in hot render paths without reason.
 3. **Privacy.** Never log clipboard text, notification content, track titles, device names, locations or full user paths. Nothing may be uploaded without an explicit user action.
 4. **Settings.** Every new key goes in `settings.ini.example` with its default; defaults for non-zero ints go in `wh_shim.cpp`.
 5. **Tests.** New logic that can run without UI gets a test in `tests/unit_tests.cpp`.
-6. **Credit yourself** in the README credits.
-7. `build.bat` stays ASCII with CRLF line endings.
+6. `build.bat` stays ASCII with CRLF line endings.
 
 ## Commit / PR
 
