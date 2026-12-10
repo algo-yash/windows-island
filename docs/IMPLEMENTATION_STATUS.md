@@ -83,6 +83,15 @@ Bugs found and fixed during M6: release notes were garbled (PowerShell 5.1 read 
 | Update repository comes from CI (`github.repository`) | No repository was named; release builds get `DI_UPDATE_REPO` from the workflow, and local builds have updates disabled. |
 | Local git repository with commits per milestone; nothing pushed | Rollback safety; publishing needs the user's GitHub account. |
 
+## Next steps (in order)
+
+1. **M2 — per-activity expanded cards.** Today the expanded island is the tabbed dashboard. Add an `IslandKind`-keyed expanded layout table in `Renderer` (start with Live, Timer, Progress, Notification), keeping the dashboard for Media/Idle. Then morph geometry (width/height/radius) through the existing `SpringValue` with the plan's timings (expand 300 ms, collapse 220 ms). Verify with captures of the pill region only.
+2. **M2 — multi-activity:** render `kinds[1..2]` as small indicators (split layout exists for `kinds[1]` only); scroll switches the front activity via `ActivityEngine().Suspend/Resume` or a "focus" override.
+3. **M3 — Network Island** (`NotifyAddrChange`/`GetIfTable2`, INetworkListManager events, VPN = adapters of type PPP/tunnel), then **Audio device switching** (`IMMDeviceEnumerator` exists in island.cpp for volume; add default-endpoint switching via the documented `IPolicyConfig`-free path: open Sound settings — the undocumented COM is not used), then **multiple timers/stopwatch** persisted in runtime.ini.
+4. **M4 — plugin manifests:** `%LOCALAPPDATA%\DynamicIslandForWindows\plugins\*.json` (name, exe, permissions), per-plugin allow list checked against `GetNamedPipeClientProcessId` → image path; Settings list to enable/disable.
+5. **M5 —** measure render-loop allocations (ChooseActivities now allocates per frame: small, but cache `live` vectors), FFT pause when the spectrum is hidden, display-change tests.
+6. **M7 —** run `scripts/test-installer.ps1`, `unit_tests --network` (needs DNS), a tag build on GitHub, then the checklist in this file.
+
 ## Needs the user (cannot be done from here)
 
 - A GitHub repository to push to and publish Releases from (CI is prepared to use whatever repository it runs in).
