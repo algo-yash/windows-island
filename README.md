@@ -90,8 +90,6 @@ Tested on Windows 11 24H2 at 150 % scaling; other versions follow from the APIs 
 | [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | Roadmap and what is done |
 | [CHANGELOG.md](CHANGELOG.md) | Version history |
 
-The original Windhawk mod and its README live on: [dynamic-island-for-windows.wh.cpp](dynamic-island-for-windows.wh.cpp), [docs/WINDHAWK_MOD_README.md](docs/WINDHAWK_MOD_README.md).
-
 ## License
 
 MIT License — see [LICENSE](LICENSE).

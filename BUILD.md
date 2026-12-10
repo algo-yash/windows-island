@@ -1,7 +1,6 @@
 # Building & Installing — Dynamic Island for Windows (standalone)
 
-`dynamic-island.exe` is a standalone port of the Windhawk mod. It does **not**
-require Windhawk — settings are stored locally and configured via the tray icon
+`dynamic-island.exe` is a standalone Windows app — settings are stored locally and configured via the tray icon
 (right-click → **Settings...**, or double-click the icon).
 
 ## Requirements
@@ -76,9 +75,8 @@ Files live in `%LOCALAPPDATA%\DynamicIslandForWindows\`:
 
 | File | Purpose |
 | --- | --- |
-| `dynamic-island-for-windows.wh.cpp` | The original Windhawk mod. **Never modified by the standalone work.** |
-| `island.cpp` | Standalone fork of the mod (Windhawk launcher removed, widget system added). |
-| `wh_shim.h` / `wh_shim.cpp` | Replaces the Windhawk `Wh_*` API with a local config store. |
+| `island.cpp` | The island: rendering, activity sources, interaction, widgets. |
+| `app_shim.h` / `app_shim.cpp` | Settings store, app storage folder and logging (`App_*` API). |
 | `standalone_main.cpp` | `wWinMain`, single instance, tray icon, command-line switches. |
 | `settings_dialog.cpp` | Native settings window. |
 | `StartupManager.*` | Start with Windows (HKCU Run key). |
@@ -88,7 +86,6 @@ Files live in `%LOCALAPPDATA%\DynamicIslandForWindows\`:
 | `resources\` | Icon, application manifest (PerMonitorV2 DPI, common controls v6, asInvoker), VERSIONINFO. |
 | `scripts\make-icon.ps1` | Regenerates `resources\app.ico`. |
 | `tests\unit_tests.cpp` | Unit tests (`build.bat test`). |
-| `docs\PHASE4_AUDIT.md` | Distribution audit and stage plan. |
 
 ## Source of truth
 

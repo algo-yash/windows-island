@@ -13,7 +13,7 @@
 #include "file_util.h"
 #include "ui_util.h"
 #include "version.h"
-#include "wh_shim.h"
+#include "app_shim.h"
 
 std::string DiFullVersion();  // version_check.cpp
 
@@ -60,9 +60,9 @@ DialogState* g_dialog = nullptr;
 
 // ── Settings / runtime helpers ───────────────────────────────────────────────
 std::string SettingUtf8(const wchar_t* key, const char* def = "") {
-    const wchar_t* v = Wh_GetStringSetting(key);
+    const wchar_t* v = App_GetStringSetting(key);
     std::string out = (v && *v) ? FileUtil::WideToUtf8(v) : def;
-    Wh_FreeStringSetting(v);
+    App_FreeStringSetting(v);
     return out;
 }
 
@@ -148,7 +148,7 @@ void StartDownload(DialogState* s) {
     ShowWindow(s->progress, SW_SHOW);
     SendMessageW(s->progress, PBM_SETPOS, 0, 0);
     SetStatus(s, L"Downloading...");
-    Wh_Log(L"Update: downloading %S.", s->result.manifest.version.c_str());
+    App_Log(L"Update: downloading %S.", s->result.manifest.version.c_str());
 
     s->download = std::make_unique<Job>();
     Job* job = s->download.get();
@@ -180,7 +180,7 @@ void OnDownloadDone(DialogState* s, Update::DownloadResult* r) {
         ShowWindow(s->progress, SW_HIDE);
         SetStatus(s, res->error);
         SetIdleButtons(s, res->cancelled ? L"Update now" : L"Retry");
-        Wh_Log(L"Update: download not completed (%s).", res->error.c_str());
+        App_Log(L"Update: download not completed (%s).", res->error.c_str());
         return;
     }
     SetStatus(s, L"Verifying the download...");
@@ -190,11 +190,11 @@ void OnDownloadDone(DialogState* s, Update::DownloadResult* r) {
         ShowWindow(s->progress, SW_HIDE);
         SetStatus(s, lr.error);
         SetIdleButtons(s, L"Retry");
-        Wh_Log(L"Update: not installed (%s).", lr.error.c_str());
+        App_Log(L"Update: not installed (%s).", lr.error.c_str());
         return;
     }
     Update::RemoveOtherDownloads(Update::UpdatesDir(), Update::InstallerFileName(s->result.manifest));
-    Wh_Log(L"Update: verified installer started for %S.", s->result.manifest.version.c_str());
+    App_Log(L"Update: verified installer started for %S.", s->result.manifest.version.c_str());
     s->installing = true;
     EnableWindow(s->skip, FALSE);
     EnableWindow(s->update, FALSE);
@@ -258,10 +258,10 @@ LRESULT CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     }
                     return 0;
                 case kIdSkip:
-                    Wh_SetStringSetting(L"Updates.SkippedVersion", FileUtil::Utf8ToWide(s->result.manifest.version).c_str());
-                    Wh_SaveSettings();
+                    App_SetStringSetting(L"Updates.SkippedVersion", FileUtil::Utf8ToWide(s->result.manifest.version).c_str());
+                    App_SaveSettings();
                     g_hasPending = false;
-                    Wh_Log(L"Update: user skipped %S.", s->result.manifest.version.c_str());
+                    App_Log(L"Update: user skipped %S.", s->result.manifest.version.c_str());
                     DestroyWindow(hwnd);
                     return 0;
                 case kIdLater:
@@ -271,7 +271,7 @@ LRESULT CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                         s->download->http->Abort();
                         return 0;
                     }
-                    if (!manual) Wh_SetIntValue(L"UpdateRemindAfter", NowHours() + kRemindLaterHours);
+                    if (!manual) App_SetIntValue(L"UpdateRemindAfter", NowHours() + kRemindLaterHours);
                     DestroyWindow(hwnd);
                     return 0;
             }
@@ -369,7 +369,7 @@ void StartCheck(bool manual, HWND owner) {
         if (manual) MessageBoxW(owner, L"Dynamic Island is already checking for updates.", L"Dynamic Island Update", MB_OK | MB_ICONINFORMATION);
         return;
     }
-    Wh_SetIntValue(L"UpdateLastAttempt", NowHours());
+    App_SetIntValue(L"UpdateLastAttempt", NowHours());
     g_checkOwner = owner;
     g_checkJob = std::make_unique<Job>();
     Job* job = g_checkJob.get();
@@ -387,12 +387,12 @@ void OnCheckDone(bool manual, Update::CheckResult* raw) {
         if (g_checkJob->thread.joinable()) g_checkJob->thread.join();
         g_checkJob.reset();
     }
-    Wh_Log(L"Update check (%s): %s%s%s", manual ? L"manual" : L"automatic", StatusName(r->status),
+    App_Log(L"Update check (%s): %s%s%s", manual ? L"manual" : L"automatic", StatusName(r->status),
            r->manifest.version.empty() ? L"" : (L", latest " + FileUtil::Utf8ToWide(r->manifest.version)).c_str(),
            r->error.empty() ? L"" : (L", " + r->error).c_str());
     const bool reachedServer = r->status == Update::Status::UpToDate || r->status == Update::Status::Available ||
                                r->status == Update::Status::Skipped || r->status == Update::Status::ManualRequired;
-    if (reachedServer) Wh_SetIntValue(L"UpdateLastSuccess", NowHours());
+    if (reachedServer) App_SetIntValue(L"UpdateLastSuccess", NowHours());
     if (r->status == Update::Status::Available || r->status == Update::Status::ManualRequired) {
         g_pending = *r;
         g_hasPending = true;
@@ -423,7 +423,7 @@ void OnCheckDone(bool manual, Update::CheckResult* raw) {
     }
     // Automatic: notify quietly via the tray, at most until the user says "later".
     if ((r->status == Update::Status::Available || r->status == Update::Status::ManualRequired) && g_balloon &&
-        NowHours() >= Wh_GetIntValue(L"UpdateRemindAfter", 0)) {
+        NowHours() >= App_GetIntValue(L"UpdateRemindAfter", 0)) {
         std::wstring text = L"Version " + FileUtil::Utf8ToWide(r->manifest.version) +
                             L" is available. Click here to see what's new.";
         g_balloon(L"Dynamic Island update available", text.c_str());
@@ -431,10 +431,10 @@ void OnCheckDone(bool manual, Update::CheckResult* raw) {
 }
 
 bool AutoCheckDue() {
-    if (!Wh_GetIntSetting(L"Updates.AutoCheck") || !IsConfigured()) return false;
+    if (!App_GetIntSetting(L"Updates.AutoCheck") || !IsConfigured()) return false;
     const int now = NowHours();
-    return now - Wh_GetIntValue(L"UpdateLastAttempt", 0) >= kRetryAfterFailureHours &&
-           now - Wh_GetIntValue(L"UpdateLastSuccess", 0) >= kCheckEveryHours;
+    return now - App_GetIntValue(L"UpdateLastAttempt", 0) >= kRetryAfterFailureHours &&
+           now - App_GetIntValue(L"UpdateLastSuccess", 0) >= kCheckEveryHours;
 }
 
 LRESULT CALLBACK MsgWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -505,10 +505,10 @@ std::wstring StatusLine() {
     if (!IsConfigured()) return L"Update checks are not configured for this build.";
     if (g_checkJob) return L"Checking for updates...";
     std::wstring line;
-    const int last = Wh_GetIntValue(L"UpdateLastSuccess", 0);
+    const int last = App_GetIntValue(L"UpdateLastSuccess", 0);
     line = last > 0 ? L"Last checked: " + HoursToLocalDate(last) + L"." : L"Not checked yet.";
     if (g_hasPending) line += L" Version " + FileUtil::Utf8ToWide(g_pending.manifest.version) + L" is available.";
-    if (!Wh_GetIntSetting(L"Updates.AutoCheck")) line += L" Automatic checks are off.";
+    if (!App_GetIntSetting(L"Updates.AutoCheck")) line += L" Automatic checks are off.";
     return line;
 }
 

@@ -1,7 +1,6 @@
 // standalone_main.cpp — Windows entry point + tray icon for the standalone port.
 //
-// Replaces the Windhawk tool-mod launcher (Wh_ModInit / Wh_ModAfterInit /
-// Wh_ModUninit) with a normal WinMain: start the mod, show a tray icon, and run
+// A normal WinMain: start the island, show a tray icon, and run
 // a message loop until exit.
 //
 // Command line:
@@ -26,11 +25,11 @@
 #include "update_ui.h"
 #include "resources/resource.h"
 #include "version.h"
-#include "wh_shim.h"
+#include "app_shim.h"
 
-// Defined in island.cpp (global scope, the Windhawk tool-mod lifecycle).
-BOOL WhTool_ModInit();
-void WhTool_ModUninit();
+// Defined in island.cpp (global scope, the island lifecycle).
+BOOL AppModInit();
+void AppModUninit();
 void IslandToggleVisibility();
 Activities::ActivityManager& IslandActivityEngine();
 void IslandNotifyActivitiesChanged();
@@ -39,10 +38,10 @@ void IslandNotifyActivitiesChanged();
 void IslandSetLiveActivitiesEnabled(bool enabled) {
     if (enabled && !LiveActivityServer::IsRunning()) {
         if (!LiveActivityServer::Start(&IslandActivityEngine(), [] { IslandNotifyActivitiesChanged(); }))
-            Wh_Log(L"Live Activities: could not start the local endpoint.");
+            App_Log(L"Live Activities: could not start the local endpoint.");
     } else if (!enabled && LiveActivityServer::IsRunning()) {
         LiveActivityServer::Stop();
-        Wh_Log(L"Live Activities: stopped.");
+        App_Log(L"Live Activities: stopped.");
     }
 }
 
@@ -75,14 +74,14 @@ void StartDiagnostics() {
     const std::wstring config = Shim_ConfigDir();
     Log::Init(config + L"Logs\\");
     {
-        const wchar_t* level = Wh_GetStringSetting(L"Diagnostics.LogLevel");
+        const wchar_t* level = App_GetStringSetting(L"Diagnostics.LogLevel");
         Log::SetLevel(Log::ParseLevel(level));
-        Wh_FreeStringSetting(level);
+        App_FreeStringSetting(level);
     }
     // Last start time, to notice a crash since then.
-    const int lastStartLow = Wh_GetIntValue(L"LastStartLow", 0), lastStartHigh = Wh_GetIntValue(L"LastStartHigh", 0);
+    const int lastStartLow = App_GetIntValue(L"LastStartLow", 0), lastStartHigh = App_GetIntValue(L"LastStartHigh", 0);
     const unsigned long long lastStart = ((unsigned long long)(unsigned)lastStartHigh << 32) | (unsigned)lastStartLow;
-    CrashHandler::Install(config + L"Logs\\", Wh_GetIntSetting(L"Diagnostics.CrashDumps") != 0);
+    CrashHandler::Install(config + L"Logs\\", App_GetIntSetting(L"Diagnostics.CrashDumps") != 0);
 
     // Builds before 1.4 logged to log.txt without redaction (track titles,
     // Bluetooth device names, city): remove it.
@@ -102,8 +101,8 @@ void StartDiagnostics() {
         Log::Write(Log::Level::Warn, L"The previous run ended with a crash; a minidump is in the Logs folder.");
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
-    Wh_SetIntValue(L"LastStartLow", (int)now.dwLowDateTime);
-    Wh_SetIntValue(L"LastStartHigh", (int)now.dwHighDateTime);
+    App_SetIntValue(L"LastStartLow", (int)now.dwLowDateTime);
+    App_SetIntValue(L"LastStartHigh", (int)now.dwHighDateTime);
 }
 
 Options ParseOptions() {
@@ -154,7 +153,7 @@ void StopMod() {
         g_modRunning = false;
         UpdateUi::Shutdown();
         LiveActivityServer::Stop();
-        WhTool_ModUninit();
+        AppModUninit();
     }
 }
 
@@ -284,15 +283,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
 #endif
 
     if (opt.autostart) {
-        int delay = Wh_GetIntSetting(L"General.StartupDelaySeconds");
+        int delay = App_GetIntSetting(L"General.StartupDelaySeconds");
         if (delay > 0) Sleep((DWORD)(delay > 120 ? 120 : delay) * 1000);
     }
 
     // Repairs a startup entry left pointing at a moved/reinstalled exe.
     StartupManager::ValidateStartupConfiguration();
 
-    if (!WhTool_ModInit()) {
-        Wh_Log(L"Startup failed: WhTool_ModInit returned FALSE.");
+    if (!AppModInit()) {
+        App_Log(L"Startup failed: AppModInit returned FALSE.");
         if (SUCCEEDED(hrCo)) CoUninitialize();
         if (mutex) CloseHandle(mutex);
         return 1;
@@ -324,12 +323,12 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         }
         if (opt.settings) PostMessageW(hwnd, g_activateMsg, kActivateSettings, 0);
         UpdateUi::Start(ShowBalloon);
-        IslandSetLiveActivitiesEnabled(Wh_GetIntSetting(L"LiveActivities.Enabled") != 0);
+        IslandSetLiveActivitiesEnabled(App_GetIntSetting(L"LiveActivities.Enabled") != 0);
 #ifdef _DEBUG
         if (!opt.debugManifest.empty()) UpdateUi::DebugShowManifestFile(nullptr, opt.debugManifest);
 #endif
     } else {
-        Wh_Log(L"Startup: could not create the host window (error %lu).", GetLastError());
+        App_Log(L"Startup: could not create the host window (error %lu).", GetLastError());
     }
 
     MSG msg;
@@ -344,3 +343,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     if (mutex) CloseHandle(mutex);
     return 0;
 }
+
+// Called from the island's right-click menu (render thread): the Settings
+// window belongs to the host window's thread, so ask it by message.
+void IslandOpenSettings() { ActivateRunningInstance(kActivateSettings); }

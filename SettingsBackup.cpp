@@ -9,7 +9,7 @@
 
 #include "file_util.h"
 #include "version.h"
-#include "wh_shim.h"
+#include "app_shim.h"
 #include "zip_store.h"
 
 namespace SettingsBackup {

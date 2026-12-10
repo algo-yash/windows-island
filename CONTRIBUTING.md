@@ -18,10 +18,9 @@ Every pull request must keep `build.bat release test` green; CI runs it for Rele
 
 | Area | Files |
 | --- | --- |
-| Island (rendering, sources, interaction) | `island.cpp` — standalone fork of the Windhawk mod |
-| Windhawk mod (separate product) | `dynamic-island-for-windows.wh.cpp` — **do not edit for standalone features** |
+| Island (rendering, sources, interaction) | `island.cpp` |
 | Activity engine | `Core/ActivityManager.*` |
-| Standalone shell | `standalone_main.cpp`, `wh_shim.*`, `settings_dialog.cpp`, `ui_util.h` |
+| Standalone shell | `standalone_main.cpp`, `app_shim.*`, `settings_dialog.cpp`, `ui_util.h` |
 | Distribution | `StartupManager.*`, `SettingsBackup.*`, `UpdateManager.*`, `update_ui.*`, `http_client.*`, `crypto_util.*`, `semver.*`, `json_lite.*`, `zip_store.*`, `file_util.*` |
 | Diagnostics | `Diagnostics/*` |
 | Installer / release | `installer/`, `scripts/`, `.github/workflows/` |
@@ -32,7 +31,7 @@ Every pull request must keep `build.bat release test` green; CI runs it for Rele
 1. **Don't break existing features.** Refine and improve; remove only with a clear reason in the PR.
 2. **Keep the island light.** No polling where an event exists; no work on the render thread that can block; no allocations in hot render paths without reason.
 3. **Privacy.** Never log clipboard text, notification content, track titles, device names, locations or full user paths. Nothing may be uploaded without an explicit user action.
-4. **Settings.** Every new key goes in `settings.ini.example` with its default; defaults for non-zero ints go in `wh_shim.cpp`.
+4. **Settings.** Every new key goes in `settings.ini.example` with its default; defaults for non-zero ints go in `app_shim.cpp`.
 5. **Tests.** New logic that can run without UI gets a test in `tests/unit_tests.cpp`.
 6. `build.bat` stays ASCII with CRLF line endings.
 

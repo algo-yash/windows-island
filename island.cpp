@@ -1,610 +1,10 @@
-﻿// island.cpp - standalone port of dynamic-island-for-windows (Windhawk mod).
-// Windhawk API replaced by wh_shim.*; tool-mod launcher replaced by standalone_main.cpp.
-#include "wh_shim.h"
+﻿// island.cpp - the island: rendering, activity sources and interaction.
+// Settings/logging/storage come from app_shim.*; the entry point is standalone_main.cpp.
+#include "app_shim.h"
 #include "Core/ActivityManager.h"
 #include "Core/LiveActivityProtocol.h"
 
-// ==WindhawkMod==
-// @id              dynamic-island-for-windows
-// @name            Dynamic Island for Windows
-// @description     A living, breathing pill overlay inspired by iPhone's Dynamic Island. Reacts to media, downloads, clipboard, battery, and more.
-// @version         1.5.0
-// @github          https://github.com/algo-yash/windows-island
-// @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm
-// @license         MIT
-// ==/WindhawkMod==
-
-// ==WindhawkModReadme==
-/*
-# Dynamic Island for Windows
-
-A fluid, living overlay inspired by Apple's Dynamic Island, bringing a beautiful, highly-responsive UI to your Windows desktop. Built natively with hardware-accelerated Direct2D rendering for a buttery-smooth 60 FPS experience.
-
-![Dynamic Island running on the desktop](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/desktop.png)
-
-![Dynamic Island surfaces](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/Full-preview-v2.png)
-
----
-
-## 🚀 Modules & Dashboards
-
-The Dynamic Island intelligently expands to display context-aware dashboards. You can easily navigate between different views using your mouse scroll wheel.
-
-| Module | Description | Preview |
-| :--- | :--- | :--- |
-| **Media Player** | Shows live album art, track details, audio waveforms, and full playback controls. | ![Media](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/media-v2.png) |
-| **Live Lyrics** | Real-time synchronized lyrics with inline collapsed view and full lyrics tab. | ![Live Lyrics](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/main/previews/lyrics.png) |
-| **Blur & Acrylic** | Genuine Windows DWM blur and acrylic backdrop effects for modern depth. | ![Blur & Acrylic](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/main/previews/blur-acrylic.png) |
-| **Calendar** | A monthly grid that always fits its rows, with today marked in the accent colour. | ![Calendar](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/calendar.png) |
-| **Weather** | Real-time weather stats powered by wttr.in, including wind speed, humidity, and "feels like" temperature. | ![Weather](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/weather-v2.png) |
-| **Hardware Monitor** | CPU, RAM, GPU, disk and live network throughput, with load bars that turn amber past 75% and red past 90%. | ![Hardware Monitor](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/hardware-monitor.png) |
-| **Game Overlay** | Real-time FPS, CPU, GPU, RAM and disk, sized to whichever metrics you enable. | ![Gamebar](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/gamebar-v2.png) |
-| **Idle View** | A minimal dashboard with your battery status, digital clock, and sleek pagination dots. | ![Idle](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/idle-v2.png) |
-| **Camera Privacy** | Shows a green dot when an app is actively using your webcam. | ![Camera](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/camera-detected-v2.png) |
-| **Mic Privacy** | Shows an orange dot when an app is actively using your microphone. | ![Mic](https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/793cf954d51aa9748c39d544187fab6e25ecd0fb/previews/mic-detected-v2.png) |
-
----
-
-## ✨ Core Features
-
-- **Hardware Privacy Indicators:** A pulsing orange dot appears when your microphone is active, and a green dot when your camera is in use. Rate-limited polling ensures absolutely no CPU drain.
-- **High-Res Clipboard & Notifications:** Instantly see what you copied or your latest Windows notifications, featuring crisp, high-fidelity 64px app icons extracted directly from system executables.
-- **360Hz+ Dynamic Fluid Animations:** Ultra-smooth resizing and splitting with native support for high refresh rate monitors (up to 360Hz/500Hz+) and zero idle CPU drain.
-- **Eight Curated Themes:** Obsidian, Graphite, Slate, Nord, Evergreen, Espresso, Plum and a light Porcelain, all switchable from the right-click menu's Theme submenu — or dial in your exact hex colors.
-- **Clean Flat Material:** Surfaces are built from soft downward depth shading, a drop shadow, and an accent wash tinted live from your album art. No rim lighting, no glass highlights, no outlined cards — nothing traces a bright line along an edge.
-- **Real Blur & Acrylic Backdrop:** Optionally paint genuine Windows blur or frosted acrylic behind the island so your desktop shows through it, exactly like the system's own surfaces. Requires Windows' **Transparency effects** to be turned on (see Usage & Settings below).
-- **Translucent Backgrounds:** Hex colors accept an alpha channel (`#RRGGBBAA`), so you can make the island see-through while keeping text and icons perfectly crisp.
-- **Your Language:** The island's own labels follow your Windows display language across 12 languages, or you can pick one explicitly.
-- **File Tray:** Drag any file onto the island to park it on a shelf, then click to open it. You can now drag files back out into any folder or app, and remove them one by one. The island itself only references files, it never copies or moves them.
-- **Lyrics on the Collapsed Island:** Switch on "Show lyrics on collapsed island" from the right-click menu and the pill widens to show the current line as it's sung, sliding in with every new line. When there are no synced lyrics it shows the song title instead.
-- **Song Recognition (Shazam):** Identify any track playing on your desktop in seconds — the island listens to your system audio and displays the song title, artist, and cover art with zero API keys required.
-- **Quick Lookup:** Once enabled under Modules, press **Ctrl+Alt+Space** to open a search box right on the island. Type a word or phrase, press Enter, and get a definition or a short summary. Your clipboard text and recent searches are one click away.
-- **Lyrics Sync Offset:** Nudge lyric timing in milliseconds when lyrics feel early or late, with a separate value for Bluetooth audio output that is picked automatically from your default audio device. Set it in Mod Settings or from the right-click menu's "Lyrics sync" submenu.
-- **Typography & Clock Control:** Scale all island text independently of the island's size, choose 12- or 24-hour time, show seconds, and set a custom date pattern — including CJK forms like `yyyy年MM月dd日`.
-
----
-
-## ⚙️ Usage & Settings
-
-- **Hover & Scroll:** Hover over the island to seamlessly expand it. Use your mouse scroll wheel to swipe between the Media, Calendar, Weather, Hardware Monitor, File Tray, and Lyrics tabs.
-- **File Tray:** Enable the File Tray module, then drag files onto the island. It jumps to the shelf to confirm the drop. Click a row to open that file, drag a row out to drop the file into any folder or app, or press the small ✕ on a row to remove just that file. The bin button in the header clears the whole shelf.
-- **Lyrics on the Collapsed Island:** Right-click the island and tick "Show lyrics on collapsed island". This choice is remembered across restarts. Long lines pan across as they are sung.
-- **Cross-Source Media Switching:** If multiple apps are playing media at the same time, you can smoothly swap between their active playback controls directly from the island without opening the apps.
-- **Quick Lookup:** Enable "Quick Lookup (hotkey)" under Modules, then press the hotkey (default **Ctrl+Alt+Space**, changeable in the **Shortcuts** tab) to open the search box. Type a word or phrase and press Enter. Up/Down picks a row and Esc closes it. With an empty box it suggests your clipboard text and your recent lookups. Results come from Wiktionary and Wikipedia, with dictionaryapi.dev as a backup. Nothing is sent anywhere until you press Enter, and recent lookups are kept in memory only.
-- **Right-Click Menu:** Right-click the island to access Theme presets, Transparency settings, collapsed-island lyrics, and to pin the island open.
-- **⚠️ Right-click choices are per-session:** The right-click menu is a quick way to try things out, not a place to configure the mod. **Theme**, **shape style** (Pill / Notch / Windows 11) and **pin open** are all re-applied from your Windhawk settings whenever the mod restarts — so a reboot, a mod update, or toggling the mod off and on will discard them. Anything you want to keep, set in the **Mod Settings** tab instead. (Transparency and Expand-on-hover do persist, but the settings tab is still the reliable place for them.)
-- **Windhawk Settings:** Visit the Mod Settings tab to change the island's Position, Size Scale, Refresh Rate (Target FPS), Animation Style (Smooth/Default/Bouncy/Snappy), Animation Speed, and toggle specific modules. You can also perfectly align the island using the `Offset X` and `Offset Y` settings, and select exactly which monitor the island should appear on (including a "Follow Mouse" mode!).
-- **Blur & Acrylic need Transparency effects:** Windows does not enable this by default on every PC, and the Blur and Acrylic backdrop will not show without it (you will only see a flat tint instead). Turn it on in **Settings > Personalization > Colors > Transparency effects** (on Windows 11 you can also find it under **Settings > Accessibility > Visual effects > Transparency effects**). Also make sure **Battery saver** is off, because it disables these effects too. Then pick a material under **Mod Settings > Themes > Backdrop material**; the change applies live, no restart needed.
-- **Notifications:** Windows must allow apps to read notifications: turn on **Settings > Privacy & security > Notifications > "Let apps access your notifications"**. Without that permission Windows denies the listener and the module stays silent. Nothing needs to be added to the process inclusion list; the island runs in its own process and reads notifications from there. Note: notifications from command-line consoles and terminal hosts (PowerShell, cmd.exe, conhost) are filtered out by default to avoid toast spam from terminal scripts and build jobs.
-- **Quick Hide/Show:** Right-click the island and choose "Hide Island" to collapse it completely — CPU usage drops to ~0% while hidden since the mod fully parks its render thread. Bring it back instantly with the configurable hotkey (default **Ctrl+Alt+D**, changeable in the **Shortcuts** settings tab). Because a hidden island can't be right-clicked, the hotkey is the *only* way back once hidden — if you turn the hotkey off while hidden, re-enable it (or disable the mod) from Windhawk's settings.
-
----
-
-## 💾 Lyrics Cache
-
-**Why it matters:** instant lyrics, less load on the free LRCLIB server, tiny disk footprint, and you can wipe it anytime.
-
-- **Source:** lyrics come from [LRCLIB](https://lrclib.net), a free open-source lyrics database.
-- **Where:** inside the mod's storage folder (`lyrics` subfolder), one small file per song.
-- **What's inside:** when fetching lyrics, the title, artist, album, and duration of the track being shown are sent to LRCLIB to look up matching lyrics. The retrieved lyrics and track metadata are then saved locally in the cache on your PC.
-- **Size & expiry:** capped at 25 MB by default (10 / 25 / 100 MB or Off in settings); the least recently used files are deleted first. Only songs that have lyrics are cached (refreshed after 90 days). Songs without lyrics, and failed requests, are never saved, so they are simply looked up again each time they play.
-- **Turn it off:** Mod Settings > Modules > "Lyrics cache (disk)", or set the size limit to Off. Lyrics are then not read from or written to disk at all.
-- **Clear it:** right-click the island > "Clear lyrics cache" (shows how many songs and how much space it uses).
-- **By hand:** you can clear or delete the cache at any time. It is stored in Windhawk's mod storage and is automatically cleaned up if the mod is uninstalled.
-
----
-
-## 📝 Feedback
-
-### Feedback / Support / Bug Reports
-- Please use [windows-island issues](https://github.com/algo-yash/windows-island/issues) to report bugs, request features, or share feedback.
-- Clear descriptions, screenshots, or steps to reproduce help improve fixes and updates.
-- Suggestions for UI/UX or new integrations are always welcome.
-
-### 🤝 Contributing
-We love community contributions! To ensure high-quality updates, please follow these rules:
-1. **Fork & Branch:** Fork the repository and apply your feature or fix.
-2. **Respect Existing Features:** Do not remove or break existing features without explaining why in your PR. You are highly encouraged to refine and improve existing features!
-
-*/
-// ==/WindhawkModReadme==
-
-// ==WindhawkModSettings==
-/*
-- Appearance:
-  - Position: top-center
-    $name: Position
-    $description: Where the island should appear on your screen.
-    $options:
-      - top-center: Top Center
-      - top-left: Top Left
-      - top-right: Top Right
-      - bottom-center: Bottom Center
-      - bottom-left: Bottom Left
-      - bottom-right: Bottom Right
-  - TargetMonitor: primary
-    $name: Target Monitor
-    $description: Select the screen to display the island. If a display isn't found, it safely falls back to the Primary Monitor.(Extra Displays are given even if they don't exist because windhawk settings are static)
-    $options:
-      - 'primary': Primary Monitor
-      - '1': Display 1
-      - '2': Display 2
-      - '3': Display 3
-      - '4': Display 4
-      - '5': Display 5
-      - 'follow': Follow Mouse (Active Monitor)
-  - OffsetX: 0
-    $name: Offset X
-    $description: Adjust the horizontal position (in pixels). Positive values move it right, negative values move it left.
-  - OffsetY: 0
-    $name: Offset Y
-    $description: Adjust the vertical position (in pixels). Positive values move it down, negative values move it up. Applies to every state unless the separate expanded offset below is turned on, in which case this becomes the collapsed/idle offset.
-  - SeparateExpandedOffsetY: false
-    $name: Use a separate Offset Y when expanded
-    $description: Lets the island sit at one height while collapsed and a different one while expanded. Useful for tucking the idle pill up near the screen edge while keeping the expanded dashboard somewhere comfortable to interact with.
-  - OffsetYExpanded: 0
-    $name: Offset Y (expanded)
-    $description: Vertical position in pixels while the island is expanded. Only used when the separate expanded offset above is on. The island eases between this and Offset Y as it expands and collapses, so the two never snap.
-  - BorderMergedMode: false
-    $name: Border-Merged Mode
-    $description: Attach the island flush to the top edge of the monitor without a floating gap.
-  - ShapeStyle: default
-    $name: Island Shape Style
-    $description: Change the overall shape of the island (Pill, Windows 11, or macOS Notch).
-    $options:
-      - default: Default (Apple Pill)
-      - w11: Windows 11 (Rounded Box)
-      - notch: macOS Notch (Top Edge Flush)
-  - StripMode: false
-    $name: Strip mode
-    $description: Rests the island as a thin strip that uses almost no resources. Hover over it to open the island in the shape chosen above. Also available in the right-click menu under Shape style.
-  - StripSensitivity: medium
-    $name: Strip mode hover sensitivity
-    $description: How close the cursor has to get to the strip before the island opens. Minimum means the cursor must be exactly on the strip. Maximum opens it as soon as the cursor comes near. Medium is the default. Only used when Strip mode is on.
-    $options:
-      - minimum: Minimum - exactly on the strip
-      - low: Low
-      - medium: Medium (Default)
-      - high: High
-      - maximum: Maximum - opens when the cursor is near
-  - ProgressStyle: slim
-    $name: Progress bar style
-    $description: Look of the song progress bar in the expanded media player. Wavy and Squiggle animate while music is playing and flatten when paused.
-    $options:
-      - slim: Slim (classic bar)
-      - wavy: Wavy
-      - squiggle: Squiggle (slower, subtler wave)
-      - bar: Bar (thick bar with a line thumb)
-  - SpectrumStyle: bars
-    $name: Audio spectrum style
-    $description: Look of the live audio visualizer next to the album art (collapsed pill and expanded player). Pulse Orb, Plasma Thread and Peak Matrix use a real frequency analysis of the system audio, and each plays its own animation when the track changes.
-    $options:
-      - bars: Classic Bars
-      - led: Peak Matrix
-      - plasma: Plasma Thread
-      - orb: Pulse Orb
-  - SizeScale: '1.0'
-    $name: Size scale
-    $description: Makes the entire island and its contents larger or smaller.
-    $options:
-      - '0.8': 0.8x
-      - '1.0': 1.0x
-      - '1.2': 1.2x
-      - '1.5': 1.5x
-      - '1.8': 1.8x
-      - '2.0': 2.0x
-      - '2.5': 2.5x
-  - AutoDpiScale: true
-    $name: Auto DPI scaling
-    $description: Automatically scales the island to match your monitor's DPI. Recommended for 4K screens.
-  $name: Appearance & Position
-- Behavior:
-  - AlwaysOnTop: true
-    $name: Always on top
-    $description: Keeps the island above all other windows. Turn this off if it blocks other apps.
-  - ExpandOnHover: true
-    $name: Expand on hover
-    $description: Expand the island automatically when hovered. If disabled, click to expand.
-  - AutoHideIdleSeconds: '0'
-    $name: Auto-hide island (all states)
-    $description: Hide the island (including idle, media, and other states) after this many seconds of inactivity. 0 to disable.
-    $options:
-      - '-1': Hide instantly
-      - '0': Never hide (default)
-      - '5': Hide after 5 seconds
-      - '10': Hide after 10 seconds
-      - '30': Hide after 30 seconds
-      - '60': Hide after 60 seconds
-  - AutoHideFullscreen: true
-    $name: Hide on full screen
-    $description: Automatically hide the island when playing a video or app in full screen mode.
-  - UnhideOnHover: true
-    $name: Unhide on hover
-    $description: Allow the hidden island to reappear when you hover your mouse over it.
-  $name: Behavior & Visibility
-- Animations:
-  - TargetFPS: auto
-    $name: Refresh rate / FPS
-    $description: Set the animation frame rate. Choose Auto to dynamically match your active monitor's refresh rate (up to 360Hz/500Hz), or select a fixed FPS.
-    $options:
-      - auto: Auto (Match Monitor Refresh Rate)
-      - '60': 60 FPS (Eco / Standard)
-      - '90': 90 FPS
-      - '120': 120 FPS
-      - '144': 144 FPS
-      - '165': 165 FPS
-      - '240': 240 FPS
-      - '360': 360 FPS (Ultra Smooth)
-      - '500': 500 FPS (Maximum / Uncapped)
-  - AnimationStyle: default
-    $name: Animation bounciness / style
-    $description: Control the spring physics and feel of the animation.
-    $options:
-      - smooth: Smooth (No bounciness / Critically damped)
-      - default: Default (Balanced Apple-like spring)
-      - bouncy: Bouncy (Dynamic elastic spring)
-      - snappy: Snappy (High stiffness, quick settle)
-  - AnimationSpeed: normal
-    $name: Animation speed
-    $description: How fast the island expands and collapses.
-    $options:
-      - very-slow: Very Slow (0.5x)
-      - slow: Slow (0.75x)
-      - normal: Normal (1.0x)
-      - fast: Fast (1.35x)
-      - very-fast: Very Fast (1.65x)
-      - ultra-fast: Ultra Fast (2.0x)
-  - ExpandedMediaTransitions: false
-    $name: Expanded player transitions
-    $description: Animate the hover player when the song changes or you press a control - title, artist and album text, the cover flip, and the previous / next / play-pause buttons. Turn off to make them change instantly.
-  - PillCoverSpin: false
-    $name: Pill cover spin
-    $description: Spin the album cover in the collapsed pill when the song changes. Turn off to swap the cover instantly.
-  $name: Animations & Performance
-- Themes:
-  - ThemePreset: obsidian
-    $name: Theme preset
-    $description: Select a curated color theme, or choose Custom to use your own hex colors below.
-    $options:
-      - obsidian: Obsidian - true black (Default)
-      - graphite: Graphite - neutral Windows 11 dark
-      - slate: Slate - cool blue-grey
-      - nord: Nord - the Nord palette
-      - evergreen: Evergreen - deep green
-      - espresso: Espresso - warm brown
-      - plum: Plum - muted mauve
-      - porcelain: Porcelain - light theme
-      - custom: Custom Colors (Use Hex Below)
-  - PillOpacity: 96
-    $name: Pill transparency
-    $description: 35 to 100. Lower values make the island more see-through.
-  - TintIntensity: 72
-    $name: Background tint intensity
-    $description: 0 to 100. Controls how dark the background tint behind the island is.
-  - BackdropMaterial: none
-    $name: Backdrop material (real Windows blur)
-    $description: Paints genuine Windows blur or acrylic behind the island so your desktop and windows show through it, using the same effect the system uses for its own surfaces. Acrylic adds Windows' frosted grain and a tint of your background colour (see Acrylic tint strength). Requires Windows 10 1803 or newer, and Windows' Transparency effects must be turned ON (Settings > Personalization > Colors > Transparency effects, or on Windows 11 also Settings > Accessibility > Visual effects). If it is off, or Battery saver is on, you will only see a flat tint with no blur. When this is on, use Backdrop fill opacity below to control how much of the blur comes through.
-    $options:
-      - none: Off (solid background)
-      - blur: Blur
-      - acrylic: Acrylic (frosted)
-  - BackdropFillOpacity: 45
-    $name: Backdrop fill opacity
-    $description: 0 to 100. Only used when a Backdrop material is enabled. How opaque the island's own background stays on top of the blur - lower values let more of the blurred desktop through. Has no effect when the backdrop is Off.
-  - BackdropTint: 55
-    $name: Acrylic tint strength
-    $description: 0 to 100. How strongly your background colour tints the backdrop. Acrylic uses the full strength; Blur uses a lighter wash of the same colour so the desktop stays readable.
-  - MaterialDepth: true
-    $name: Depth shading
-    $description: Adds soft downward shading and the accent wash so the island has depth instead of looking like one flat fill. No edge highlights or rim lighting are involved. Turn off for a completely flat look.
-  - DropShadow: true
-    $name: Soft drop shadow
-    $description: Casts a soft shadow beneath the island to lift it off the desktop.
-  - AccentBloom: 100
-    $name: Accent bloom intensity
-    $description: 0 to 200. Strength of the soft accent-coloured wash bleeding in from the top of the island. Driven by album art when the accent mode is Auto. Set to 0 to remove it.
-  - TextScale: 100
-    $name: Text size
-    $description: 70 to 160. Scales all island text independently of the overall Size scale, so you can keep the island compact while making the clock and labels easier to read.
-  - AccentColorMode: auto
-    $name: Accent color mode
-    $description: How the glowing accent color is chosen. Auto extracts it from album art.
-    $options:
-      - auto: Auto, from album art
-      - system: System (Device Accent)
-      - custom: Custom hex
-  - CustomAccentHex: "#4cc9f0"
-    $name: Custom accent hex
-    $description: The hex color to use when the accent mode is set to Custom.
-  - CalendarAccent: red
-    $name: Calendar accent color
-    $description: Accent color for the calendar's month name and today's marker. Default uses the island's accent color mode; System always uses the Windows accent.
-    $options:
-      - red: Default (Island accent)
-      - system: System (Device Accent)
-  - ClockAccentGlow: true
-    $name: Show clock background circle/glow
-    $description: Display the soft accent circle/glow behind the time in the expanded clock view. Turn off for a clean, minimal clock without background glow.
-  - FontFamily: ""
-    $name: Font family
-    $description: Custom font family for island text (e.g. Segoe UI, Arial, Aptos, Consolas). Leave empty for system default.
-  - ContourBorderMode: default
-    $name: Contour border
-    $description: Choose the island's border style. Default uses the theme's matching border, Auto extracts the border color from album art, and Borderless removes all outer border outlines.
-    $options:
-      - default: Default
-      - auto: Auto (From album art)
-      - borderless: Borderless
-  - ContourBorderHex: "#1E1E22"
-    $name: Contour border hex color
-    $description: 'Hex color for the island contour stroke. Changing it from the default overrides the selected Theme preset; restore the default to go back to the preset.'
-  - PillBgColor: "#08080A"
-    $name: Pill background color
-    $description: 'Hex color for the island background. Accepts 3, 4, 6 or 8 hex digits, so use the 8-digit RRGGBBAA form for a translucent background (for example 0D0D0FB0) while keeping the text and icons opaque. Changing it from the default overrides the selected Theme preset; restore the default to go back to the preset.'
-  - TextPrimaryColor: "#FFFFFF"
-    $name: Primary text color
-    $description: 'Accessible hex color for titles and main text. Changing it from the default overrides the selected Theme preset; restore the default to go back to the preset.'
-  - TextSecondaryColor: "#9B9BA5"
-    $name: Secondary text color
-    $description: 'Accessible hex color for artist names and muted labels. Changing it from the default overrides the selected Theme preset; restore the default to go back to the preset.'
-  $name: Colors & Theming
-- Indicators:
-  - PrivacyDots: true
-    $name: Show privacy indicators (Mic & Camera)
-    $description: Master toggle to display the iOS-style privacy dots when microphone or camera is in use.
-  - PrivacyDotsMic: true
-    $name: Show microphone indicator (Orange dot)
-    $description: Show the orange dot when microphone is in use. Turn off if background apps (like Discord/OBS) keep it permanently active.
-  - PrivacyDotsMicHex: "#FF9500"
-    $name: Microphone dot color
-    $description: Custom hex color for microphone privacy indicator.
-  - PrivacyDotsCam: true
-    $name: Show camera indicator (Green dot)
-    $description: Show the green dot when webcam is in use.
-  - PrivacyDotsCamHex: "#34C759"
-    $name: Camera dot color
-    $description: Custom hex color for camera privacy indicator.
-  $name: Privacy Indicators
-- Modules:
-  - Media: true
-    $name: Media module
-    $description: Shows album art, song info, and playback controls when music is playing.
-  - MediaAutoExpand: false
-    $name: Auto-expand on track change
-    $description: Automatically expand the island when a new song or video starts playing. If disabled, album art updates smoothly in the collapsed pill without unprompted expansion.
-  - MediaPillClock: false
-    $name: Show clock in the collapsed media pill
-    $description: While media is playing, the collapsed pill also shows the current time on the left, separated from the album cover by a thin divider. Hovering still opens the normal player. Uses the same 12h/24h and seconds options as the clock below. Off by default.
-  - Volume: true
-    $name: Volume slider flyout
-    $description: Shows a volume slider banner on the island when adjusting system volume. Disable if you prefer the default Windows volume flyout.
-  - Brightness: true
-    $name: Brightness slider flyout
-    $description: Shows a brightness slider banner on the island when you change the screen brightness. Works with a laptop's built-in display. Disable if you prefer the default Windows brightness flyout.
-  - CapsLock: true
-    $name: Caps Lock module
-    $description: Shows an indicator when Caps Lock or Num Lock state changes.
-  - Battery: true
-    $name: Battery module
-    $description: Shows an alert when your laptop battery is running low.
-  - BluetoothIndicator: true
-    $name: Bluetooth connect/disconnect indicator
-    $description: Shows a card with the device name, category icon, and battery level (if available) when a Bluetooth device connects or disconnects.
-  - BluetoothShowBattery: true
-    $name: Show Bluetooth battery level
-    $description: Reads battery level over BLE GATT when the device supports it. Not all classic Bluetooth devices report battery this way — when unavailable, only a Connected/Disconnected label is shown.
-  - Progress: true
-    $name: Progress module
-    $description: Shows a progress ring around the island for downloads or file copies.
-  - TimerModule: true
-    $name: Focus Timer module
-    $description: Enables a Pomodoro-style focus/break timer, startable from the island's right-click menu.
-  - Clipboard: true
-    $name: Clipboard module
-    $description: Shows a quick preview of the text or images you just copied.
-  - StatusCountdownProgress: false
-    $name: Status countdown progress bar
-    $description: Shows a subtle countdown progress bar at the bottom of temporary status alert cards (such as Clipboard, Notifications, and Device alerts). Disabled by default.
-  - DoNotDisturbIndicator: true
-    $name: Do Not Disturb status alert
-    $description: Shows a status alert card when Do Not Disturb is toggled in the Windows notification panel.
-  - NotificationRespectDnD: true
-    $name: Notifications respect Do Not Disturb
-    $description: Suppresses Dynamic Island notification alerts when Windows Do Not Disturb is active.
-  - HardwareMonitorModule: true
-    $name: Include Hardware Monitor in scroll loop
-    $description: Add CPU, GPU, RAM, FPS and Network stats card to mouse-wheel scroll loop.
-  - GameOverlay: false
-    $name: Enable game overlay mode
-    $description: Replaces the clock with live stats like FPS, CPU, and RAM usage.
-  - ShowMetricText: false
-    $name: Show labels in metric chips
-    $description: Adds text labels (like "CPU") inside the game overlay bars.
-  - Weather: true
-    $name: Weather module
-    $description: Shows the weather on the right side of the pill. Turn off to only show the clock.
-  - WeatherCity: ""
-    $name: Weather City (Optional)
-    $description: Enter your city (e.g. London). Leave blank to use auto IP geolocation.
-  - WeatherFahrenheit: false
-    $name: Use Fahrenheit
-    $description: Display weather temperature and wind speed in imperial units.
-  - MediaTabLyrics: false
-    $name: Lyrics in the media tab
-    $description: Adds a lyrics button to the media player controls to toggle an immersive lyrics view over the media tab. Can also be toggled from the right-click menu.
-  - Lyrics: false
-    $name: Lyrics module
-    $description: Shows synced lyrics for the current track (fetched from LRCLIB, a free open-source lyrics database) while the island is expanded. Scroll to the Lyrics tab to view them.
-  - LyricsVisualizer: true
-    $name: Show visualizer in Lyrics tab
-    $description: Shows a small live audio waveform next to the Lyrics title while a track is playing.
-  - KaraokeLyrics: true
-    $name: Karaoke-style glow
-    $description: Lights up the active lyric line progressively, left to right, in sync with the song.
-  - KaraokeLetterGlow: true
-    $name: Karaoke letter glow
-    $description: As the karaoke light sweeps across the line, letters near the wipe boundary softly glow, then fade out behind it.
-  - LyricsOffsetMs: 0
-    $name: Lyrics sync offset - speakers / wired (ms)
-    $description: "Fine-tunes lyric timing in milliseconds (-3000 to 3000, 1 ms steps). Positive = lyrics appear EARLIER, negative = LATER. Raise it if lyrics feel late, lower it if they feel early. Applies to every lyric view (Lyrics tab, collapsed pill, media-tab panel and the karaoke wipe). This value is used whenever the default audio output is NOT a Bluetooth device. You can also nudge it from the right-click menu under Lyrics sync."
-  - LyricsOffsetBluetoothMs: 0
-    $name: Lyrics sync offset - Bluetooth output (ms)
-    $description: "Same as above (-3000 to 3000 ms, positive = EARLIER, negative = LATER), but used automatically while the default audio output is a Bluetooth device. Bluetooth adds latency, so lyrics usually need to be shifted LATER (a negative value) here. The island switches between the two values by itself when the output changes."
-  - LyricsNeighborLinesVisible: false
-    $name: Show neighboring lyric lines clearly
-    $description: By default the lines above and below the active line are only a faint ghost. Turn this on to make them clearly readable.
-  - LyricsCache: true
-    $name: Lyrics cache (disk)
-    $description: Instant lyrics, less load on LRCLIB, tiny disk use, clearable anytime. Stored in the mod's storage folder. Turn off to stop all lyrics disk reads and writes.
-  - LyricsCacheMaxMB: '25'
-    $name: Lyrics cache size limit
-    $description: Least recently used files are deleted once the cache grows past this. Off disables the disk cache.
-    $options:
-      - '0': Off
-      - '10': 10 MB
-      - '25': 25 MB (default)
-      - '100': 100 MB
-  - Language: auto
-    $name: Language
-    $description: Language for the island's own text labels. Auto follows your Windows display language.
-    $options:
-      - auto: Auto (Follow Windows)
-      - en: English
-      - fr: Français (French)
-      - es: Español (Spanish)
-      - de: Deutsch (German)
-      - pt: Português (Portuguese)
-      - it: Italiano (Italian)
-      - ru: Русский (Russian)
-      - tr: Türkçe (Turkish)
-      - hi: हिन्दी (Hindi)
-      - zh: 简体中文 (Simplified Chinese)
-      - ja: 日本語 (Japanese)
-      - ko: 한국어 (Korean)
-  - ClockFormat: system
-    $name: Clock format
-    $description: Choose 12-hour or 24-hour time, or follow your Windows locale setting.
-    $options:
-      - system: Follow Windows locale
-      - 12h: 12-hour (3:07 PM)
-      - 24h: 24-hour (15:07)
-  - ShowSeconds: false
-    $name: Show seconds on the clock
-    $description: Include seconds in the expanded clock. Costs a little more CPU because the clock then redraws every second.
-  - DateFormat: ""
-    $name: Custom date format
-    $description: 'Custom date pattern for the idle dashboard. Leave empty to follow your Windows locale. Supports yyyy (year), MM / M (month), dd / d (day), MMM (short month name), MMMM (full month name), ddd / dddd (weekday). Any other characters are printed as-is, so CJK formats like yyyy年MM月dd日 work.'
-  - DateFirst: false
-    $name: Show date above the time
-    $description: Swap the idle dashboard so the date is the headline and the time sits beneath it.
-  - FirstDayOfWeek: auto
-    $name: First day of the week
-    $description: Which weekday the calendar grid starts on. Auto follows your Windows regional format.
-    $options:
-      - auto: Auto (Follow Windows)
-      - monday: Monday
-      - sunday: Sunday
-  - QuickLookup: false
-    $name: Quick Lookup (hotkey)
-    $description: "Press the Quick Lookup hotkey (Shortcuts tab) to open a search box on the island. Type a word or short phrase and press Enter, or pick your clipboard text or a recent lookup. Nothing is sent anywhere until you submit a search; searches go to en.wiktionary.org and en.wikipedia.org (and api.dictionaryapi.dev as a backup dictionary). Recent lookups are kept in memory only and cleared when the mod restarts."
-  - FileTrayModule: false
-    $name: File Tray (drag & drop shelf)
-    $description: Adds a File Tray card to the scroll loop. Drag files onto the island to park them there, then click to open one, or use the right-click menu to clear the shelf. Files are only referenced, never copied or moved.
-  - FileTrayMaxItems: 10
-    $name: File Tray capacity
-    $description: 1 to 25. How many files the shelf keeps before the oldest one drops off.
-  - FileTrayNavigation: pager
-    $name: File Tray navigation
-    $description: "How to reach files that do not fit on the shelf. Page buttons adds a small < 1/4 > pager to the header. Mouse wheel scrolling lets the wheel scroll the list and shows a thin scrollbar. With wheel scrolling off, the wheel over the shelf switches tabs as usual."
-    $options:
-      - pager: Page buttons only (default)
-      - scroll: Mouse wheel scrolling only
-      - both: Page buttons and mouse wheel scrolling
-  - FileTrayPersist: true
-    $name: File Tray remembers items (disk)
-    $description: Keeps the tray's contents across restarts, in the mod's storage folder. Only file paths and pasted text snippets are stored, never copies of your files. Turn off to stop all disk reads and writes and delete the saved list.
-  - MediaExpandBlocklist: ""
-    $name: Ignore media from these apps
-    $description: 'Comma-separated app or site names that should not put the island into media mode (and never auto-expand on track change). Matched loosely against the media source, AUMID and title — .exe suffixes are optional. Examples: firefox, chrome.exe, youtube, tiktok.'
-  - GameOverlayShowFps: true
-    $name: Game overlay - show FPS
-    $description: Include the frame rate in the game overlay strip.
-  - GameOverlayShowCpu: true
-    $name: Game overlay - show CPU
-    $description: Include CPU utilization in the game overlay strip.
-  - GameOverlayShowGpu: true
-    $name: Game overlay - show GPU
-    $description: Include GPU utilization in the game overlay strip.
-  - GameOverlayShowRam: true
-    $name: Game overlay - show RAM
-    $description: Include memory usage in the game overlay strip.
-  - GameOverlayShowDisk: true
-    $name: Game overlay - show disk
-    $description: Include disk usage in the game overlay strip.
-  - GameOverlayCompact: false
-    $name: Game overlay - compact size
-    $description: Shrink the game overlay to a narrow strip that fits neatly inside the taskbar area.
-  - SongRecognition: true
-    $name: Song recognition (Shazam)
-    $description: Press the song recognition shortcut (Shortcuts tab) to listen for a few seconds and identify the song. Only an audio fingerprint (frequency peaks, never a recording) is sent to Shazam, and only when you trigger it.
-  - SongRecognitionSource: system
-    $name: Song recognition - audio source
-    $description: What to listen to. System audio hears whatever your speakers or headphones play. Microphone hears music playing around you.
-    $options:
-      - system: System audio (what the PC is playing)
-      - mic: Microphone (music around you)
-  - SongRecognitionSeconds: '8'
-    $name: Song recognition - listening time
-    $description: Longer is more reliable for quiet or noisy audio.
-    $options:
-      - '5': 5 seconds
-      - '8': 8 seconds (default)
-      - '12': 12 seconds (most reliable)
-  $name: Modules & Features
-- Shortcuts:
-  - HideShowHotkeyEnabled: true
-    $name: Enable hide/show hotkey
-    $description: Toggle the island's visibility instantly with a keyboard shortcut. The hotkey is the only way to bring a hidden island back, so leave this on unless you're comfortable re-enabling it from Windhawk settings.
-  - HideShowModifiers: ctrl_alt
-    $name: Hotkey modifiers
-    $description: Modifier keys combined with the letter/number key below.
-    $options:
-      - ctrl_alt: Ctrl + Alt
-      - ctrl_shift: Ctrl + Shift
-      - alt_shift: Alt + Shift
-      - win_alt: Win + Alt
-      - ctrl_alt_shift: Ctrl + Alt + Shift
-  - HideShowKey: "D"
-    $name: Hotkey letter/number key
-    $description: A single A-Z or 0-9 key combined with the modifiers above. Falls back to "D" if left blank or invalid.
-  - LookupModifiers: ctrl_alt
-    $name: Quick Lookup hotkey modifiers
-    $description: Modifier keys combined with the Quick Lookup key below.
-    $options:
-      - ctrl_alt: Ctrl + Alt
-      - ctrl_shift: Ctrl + Shift
-      - alt_shift: Alt + Shift
-      - win_alt: Win + Alt
-      - ctrl_alt_shift: Ctrl + Alt + Shift
-  - LookupKey: "Space"
-    $name: Quick Lookup hotkey key
-    $description: 'Type Space, or a single A-Z or 0-9 key. Falls back to Space if left blank or invalid.'
-  - SongIdModifiers: ctrl_alt
-    $name: Song recognition hotkey modifiers
-    $description: Modifier keys combined with the song recognition key below.
-    $options:
-      - ctrl_alt: Ctrl + Alt
-      - ctrl_shift: Ctrl + Shift
-      - alt_shift: Alt + Shift
-      - win_alt: Win + Alt
-      - ctrl_alt_shift: Ctrl + Alt + Shift
-  - SongIdKey: "R"
-    $name: Song recognition hotkey key
-    $description: 'A single A-Z or 0-9 key, Space, or F1-F12. Falls back to R if blank or invalid. Press the hotkey again while listening to cancel.'
-  $name: Shortcuts & Hotkeys
-*/
-// ==/WindhawkModSettings==
+void IslandOpenSettings();  // standalone_main.cpp
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -702,13 +102,13 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr wchar_t kWindowClass[] = L"Windhawk.DynamicIslandForWindows";
+constexpr wchar_t kWindowClass[] = L"DynamicIslandForWindows.Island";
 constexpr UINT WM_APP_LAYOUT_CHANGED = WM_APP + 0x442;
 constexpr UINT WM_APP_NEW_EVENT = WM_APP + 0x443;
 constexpr UINT WM_APP_MOUSE_WAKE = WM_APP + 0x446;
 // RegisterHotKey cannot associate a hot key with a window created by another
 // thread, and the same applies to tearing one down. LoadSettings runs on
-// Windhawk's settings thread while the overlay window belongs to the render
+// the settings thread while the overlay window belongs to the render
 // thread, so hotkey and backdrop changes are posted across and applied there.
 constexpr UINT WM_APP_APPLY_HOTKEY = WM_APP + 0x447;
 constexpr UINT WM_APP_APPLY_BACKDROP = WM_APP + 0x448;
@@ -871,11 +271,7 @@ namespace FileTrayLayout {
 // Layout for the collapsed idle strip (the clock, and optionally a weather
 // reading beside it).
 //
-// Fixes windhawk-mods#5086. Note the tracker: plain "#33"-style references in
-// this file are issues on the original upstream repository, whereas
-// "windhawk-mods#NNNN" is the ramensoftware/windhawk-mods tracker that the
-// published mod is submitted through. Both use bare #N in their own context, so
-// the upstream ones are always qualified here.
+// Fixes upstream issue 5086.
 //
 // This width used to be a bare constant in ActivityForKind -- 96px, or 170px
 // with weather -- which was wrong in both directions. Measured at the idle
@@ -1277,7 +673,7 @@ struct Settings {
     bool privacyDotsMic = true;
     bool privacyDotsCam = true;
     bool privacyDotsPulse = true;
-    // Modules.CapsLock -- fixes windhawk-mods#4352, which asked for a way to turn
+    // Modules.CapsLock -- fixes upstream issue 4352, which asked for a way to turn
     // the Caps Lock / Num Lock indicator off.
     //
     // Enforced in three places, because any one of them alone leaks:
@@ -1803,7 +1199,7 @@ struct SpringValue {
 Settings g_settings;
 
 // Guards every access to g_settings. LoadSettings() replaces the whole struct
-// from Windhawk's settings thread *and* from the tray context menu (which runs
+// from the settings thread *and* from the tray context menu (which runs
 // on the render thread), while the render, weather and media threads read it
 // concurrently. Settings holds std::wstring / std::vector members, so an
 // unsynchronised assignment can free a buffer a reader is still walking -- not
@@ -1950,11 +1346,11 @@ constexpr int kLyricsOffsetLimitMs = 3000;
 // LoadSettings() and from the right-click menu.
 void PublishLyricsOffsets(int settingMs, int settingBtMs) {
     g_lyricsEffectiveOffsetMs.store(
-        ClampInt(settingMs + Wh_GetIntValue(L"LyricsNudgeMs", 0),
+        ClampInt(settingMs + App_GetIntValue(L"LyricsNudgeMs", 0),
                  -kLyricsOffsetLimitMs, kLyricsOffsetLimitMs),
         std::memory_order_relaxed);
     g_lyricsEffectiveOffsetBtMs.store(
-        ClampInt(settingBtMs + Wh_GetIntValue(L"LyricsNudgeBtMs", 0),
+        ClampInt(settingBtMs + App_GetIntValue(L"LyricsNudgeBtMs", 0),
                  -kLyricsOffsetLimitMs, kLyricsOffsetLimitMs),
         std::memory_order_relaxed);
 }
@@ -2788,9 +2184,9 @@ bool EqualsNoCase(std::wstring_view a, std::wstring_view b) {
 }
 
 std::wstring GetStringSettingCopy(PCWSTR name) {
-    PCWSTR value = Wh_GetStringSetting(name);
+    PCWSTR value = App_GetStringSetting(name);
     std::wstring result = value ? value : L"";
-    Wh_FreeStringSetting(value);
+    App_FreeStringSetting(value);
     return result;
 }
 
@@ -3222,22 +2618,22 @@ void ApplyActivityPriorityOverrides() {
     Activities::ActivityManager& engine = ActivityEngine();
     engine.ClearPriorityOverrides();
     for (const auto& b : kBuiltInActivities) {
-        const wchar_t* v = Wh_GetStringSetting(b.settingName);
+        const wchar_t* v = App_GetStringSetting(b.settingName);
         if (v && *v) {
             wchar_t* end = nullptr;
             const long p = wcstol(v, &end, 10);
             if (end && *end == 0 && p >= -1000 && p <= 1000) engine.SetPriorityOverride((int)b.kind, (int)p);
-            else Wh_Log(L"Activities: ignoring invalid %s=%s", b.settingName, v);
+            else App_Log(L"Activities: ignoring invalid %s=%s", b.settingName, v);
         }
-        Wh_FreeStringSetting(v);
+        App_FreeStringSetting(v);
     }
 }
 
 // Gestures.MiddleClick: "mute" (default, the historical behaviour) or "dismiss".
 bool MiddleClickDismisses() {
-    const wchar_t* v = Wh_GetStringSetting(L"Gestures.MiddleClick");
+    const wchar_t* v = App_GetStringSetting(L"Gestures.MiddleClick");
     const bool dismiss = v && _wcsicmp(v, L"dismiss") == 0;
-    Wh_FreeStringSetting(v);
+    App_FreeStringSetting(v);
     return dismiss;
 }
 
@@ -3274,7 +2670,7 @@ void LoadSettings() {
 
     // Auto DPI scaling: multiply sizeScale by monitor DPI factor for the target display.
     // On mixed-DPI setups or a 4K 200% display this scales the island to the right physical size.
-    next.autoDpiScale = (Wh_GetIntSetting(L"Appearance.AutoDpiScale") != 0);
+    next.autoDpiScale = (App_GetIntSetting(L"Appearance.AutoDpiScale") != 0);
     HMONITOR anchorMon = GetAnchorMonitorFor(next.targetMonitor);
     const float dpi = next.autoDpiScale ? GetMonitorDpiScale(anchorMon) : 1.0f;
     next.sizeScale = next.baseSizeScale * dpi;
@@ -3347,8 +2743,8 @@ void LoadSettings() {
     g_spectrumBandsNeeded.store(next.spectrumStyle == SpectrumStyle::Orb ||
                                     next.spectrumStyle == SpectrumStyle::Plasma,
                                 std::memory_order_relaxed);
-    next.expandedMediaAnim = Wh_GetIntSetting(L"Animations.ExpandedMediaTransitions") != 0;
-    next.pillCoverAnim = Wh_GetIntSetting(L"Animations.PillCoverSpin") != 0;
+    next.expandedMediaAnim = App_GetIntSetting(L"Animations.ExpandedMediaTransitions") != 0;
+    next.pillCoverAnim = App_GetIntSetting(L"Animations.PillCoverSpin") != 0;
 
     const std::wstring speed = GetStringSettingWithFallback(L"Animations.AnimationSpeed", L"Appearance.AnimationSpeed", L"Behavior.AnimationSpeed");
     if (EqualsNoCase(speed, L"very-slow")) {
@@ -3365,28 +2761,28 @@ void LoadSettings() {
         next.animationSpeed = 1.0f;
     }
 
-    next.media = Wh_GetIntSetting(L"Modules.Media") != 0;
-    next.mediaAutoExpand = Wh_GetIntSetting(L"Modules.MediaAutoExpand") != 0;
-    next.volume = Wh_GetIntSetting(L"Modules.Volume") != 0;
+    next.media = App_GetIntSetting(L"Modules.Media") != 0;
+    next.mediaAutoExpand = App_GetIntSetting(L"Modules.MediaAutoExpand") != 0;
+    next.volume = App_GetIntSetting(L"Modules.Volume") != 0;
     if (!next.volume) {
         std::lock_guard lock(g_stateMutex);
         g_state.volume.active = false;
     }
-    next.brightness = Wh_GetIntSetting(L"Modules.Brightness") != 0;
+    next.brightness = App_GetIntSetting(L"Modules.Brightness") != 0;
     if (!next.brightness) {
         std::lock_guard lock(g_stateMutex);
         g_state.brightness.active = false;
         g_brightnessInitialized = false;
     }
-    next.clipboard = Wh_GetIntSetting(L"Modules.Clipboard") != 0;
-    next.statusCountdownProgress = Wh_GetIntSetting(L"Modules.StatusCountdownProgress") != 0;
+    next.clipboard = App_GetIntSetting(L"Modules.Clipboard") != 0;
+    next.statusCountdownProgress = App_GetIntSetting(L"Modules.StatusCountdownProgress") != 0;
 
-    next.battery = Wh_GetIntSetting(L"Modules.Battery") != 0;
-    next.progress = Wh_GetIntSetting(L"Modules.Progress") != 0;
-    next.capsLock = Wh_GetIntSetting(L"Modules.CapsLock") != 0;
-    next.timerEnabled = Wh_GetIntSetting(L"Modules.TimerModule") != 0;
+    next.battery = App_GetIntSetting(L"Modules.Battery") != 0;
+    next.progress = App_GetIntSetting(L"Modules.Progress") != 0;
+    next.capsLock = App_GetIntSetting(L"Modules.CapsLock") != 0;
+    next.timerEnabled = App_GetIntSetting(L"Modules.TimerModule") != 0;
 
-    next.hideShowHotkeyEnabled = Wh_GetIntSetting(L"Shortcuts.HideShowHotkeyEnabled") != 0;
+    next.hideShowHotkeyEnabled = App_GetIntSetting(L"Shortcuts.HideShowHotkeyEnabled") != 0;
 
     const std::wstring hotkeyModStr = GetStringSettingCopy(L"Shortcuts.HideShowModifiers");
     if (EqualsNoCase(hotkeyModStr, L"ctrl_shift")) {
@@ -3413,7 +2809,7 @@ void LoadSettings() {
     }
 
     // ── Quick Lookup ─────────────────────────────────────────────────────────
-    next.quickLookup = Wh_GetIntSetting(L"Modules.QuickLookup") != 0;
+    next.quickLookup = App_GetIntSetting(L"Modules.QuickLookup") != 0;
 
     const std::wstring lookupModStr = GetStringSettingCopy(L"Shortcuts.LookupModifiers");
     if (EqualsNoCase(lookupModStr, L"ctrl_shift")) {
@@ -3448,7 +2844,7 @@ void LoadSettings() {
     }
 
     // ── Song recognition ─────────────────────────────────────────────────────
-    next.songRecognition = Wh_GetIntSetting(L"Modules.SongRecognition") != 0;
+    next.songRecognition = App_GetIntSetting(L"Modules.SongRecognition") != 0;
     next.songIdUseMic = EqualsNoCase(GetStringSettingCopy(L"Modules.SongRecognitionSource"), L"mic");
     {
         const int secs = _wtoi(GetStringSettingCopy(L"Modules.SongRecognitionSeconds").c_str());
@@ -3457,10 +2853,10 @@ void LoadSettings() {
     next.songIdModifiers = ParseHotkeyModifiers(GetStringSettingCopy(L"Shortcuts.SongIdModifiers"));
     next.songIdVk = ParseHotkeyKeyName(GetStringSettingCopy(L"Shortcuts.SongIdKey"), 'R');
 
-    next.bluetoothIndicator = Wh_GetIntSetting(L"Modules.BluetoothIndicator") != 0;
-    next.bluetoothShowBattery = Wh_GetIntSetting(L"Modules.BluetoothShowBattery") != 0;
-    next.doNotDisturbIndicator = Wh_GetIntSetting(L"Modules.DoNotDisturbIndicator") != 0;
-    next.notificationRespectDnD = Wh_GetIntSetting(L"Modules.NotificationRespectDnD") != 0;
+    next.bluetoothIndicator = App_GetIntSetting(L"Modules.BluetoothIndicator") != 0;
+    next.bluetoothShowBattery = App_GetIntSetting(L"Modules.BluetoothShowBattery") != 0;
+    next.doNotDisturbIndicator = App_GetIntSetting(L"Modules.DoNotDisturbIndicator") != 0;
+    next.notificationRespectDnD = App_GetIntSetting(L"Modules.NotificationRespectDnD") != 0;
 
     // ── Premium material / redesign ──────────────────────────────────────────
     {
@@ -3473,21 +2869,21 @@ void LoadSettings() {
             next.backdropMaterial = BackdropMaterial::None;
         }
     }
-    next.backdropTint = Clamp(Wh_GetIntSetting(L"Themes.BackdropTint") / 100.0f, 0.0f, 1.0f);
-    next.backdropFillAlpha = Clamp(Wh_GetIntSetting(L"Themes.BackdropFillOpacity") / 100.0f, 0.0f, 1.0f);
+    next.backdropTint = Clamp(App_GetIntSetting(L"Themes.BackdropTint") / 100.0f, 0.0f, 1.0f);
+    next.backdropFillAlpha = Clamp(App_GetIntSetting(L"Themes.BackdropFillOpacity") / 100.0f, 0.0f, 1.0f);
 
-    next.materialDepth = Wh_GetIntSetting(L"Themes.MaterialDepth") != 0;
-    next.dropShadow = Wh_GetIntSetting(L"Themes.DropShadow") != 0;
-    next.accentBloom = Clamp(Wh_GetIntSetting(L"Themes.AccentBloom") / 100.0f, 0.0f, 2.0f);
-    next.textScale = Clamp(Wh_GetIntSetting(L"Themes.TextScale") / 100.0f, 0.7f, 1.6f);
+    next.materialDepth = App_GetIntSetting(L"Themes.MaterialDepth") != 0;
+    next.dropShadow = App_GetIntSetting(L"Themes.DropShadow") != 0;
+    next.accentBloom = Clamp(App_GetIntSetting(L"Themes.AccentBloom") / 100.0f, 0.0f, 2.0f);
+    next.textScale = Clamp(App_GetIntSetting(L"Themes.TextScale") / 100.0f, 0.7f, 1.6f);
 
     // ── Clock / date presentation (#61) ──────────────────────────────────────
-    next.showSeconds = Wh_GetIntSetting(L"Modules.ShowSeconds") != 0;
+    next.showSeconds = App_GetIntSetting(L"Modules.ShowSeconds") != 0;
     const std::wstring clockMode = GetStringSettingCopy(L"Modules.ClockFormat");
     next.clockFollowSystem = clockMode.empty() || EqualsNoCase(clockMode, L"system");
     next.use24HourClock = EqualsNoCase(clockMode, L"24h");
     next.dateFormat = GetStringSettingCopy(L"Modules.DateFormat");
-    next.dateFirst = Wh_GetIntSetting(L"Modules.DateFirst") != 0;
+    next.dateFirst = App_GetIntSetting(L"Modules.DateFirst") != 0;
     const std::wstring firstDay = GetStringSettingCopy(L"Modules.FirstDayOfWeek");
     if (EqualsNoCase(firstDay, L"monday")) {
         next.firstDayOfWeek = 1;
@@ -3496,7 +2892,7 @@ void LoadSettings() {
     } else {
         next.firstDayOfWeek = -1;
     }
-    next.mediaPillClock = Wh_GetIntSetting(L"Modules.MediaPillClock") != 0;
+    next.mediaPillClock = App_GetIntSetting(L"Modules.MediaPillClock") != 0;
 
     // ── Localization (#35) ───────────────────────────────────────────────────
     {
@@ -3511,9 +2907,9 @@ void LoadSettings() {
     }
 
     // ── File tray (#33) ──────────────────────────────────────────────────────
-    next.fileTrayModule = Wh_GetIntSetting(L"Modules.FileTrayModule") != 0;
-    next.fileTrayMaxItems = ClampInt(Wh_GetIntSetting(L"Modules.FileTrayMaxItems"), 1, 25);
-    next.fileTrayPersist = Wh_GetIntSetting(L"Modules.FileTrayPersist") != 0;
+    next.fileTrayModule = App_GetIntSetting(L"Modules.FileTrayModule") != 0;
+    next.fileTrayMaxItems = ClampInt(App_GetIntSetting(L"Modules.FileTrayMaxItems"), 1, 25);
+    next.fileTrayPersist = App_GetIntSetting(L"Modules.FileTrayPersist") != 0;
     {
         // "pager" (default, also used for an unknown value), "scroll" or "both".
         const std::wstring nav = GetStringSettingCopy(L"Modules.FileTrayNavigation");
@@ -3573,38 +2969,38 @@ void LoadSettings() {
     }
 
     // ── Game overlay options (#25) ───────────────────────────────────────────
-    next.gameOverlayShowFps = Wh_GetIntSetting(L"Modules.GameOverlayShowFps") != 0;
-    next.gameOverlayShowCpu = Wh_GetIntSetting(L"Modules.GameOverlayShowCpu") != 0;
-    next.gameOverlayShowGpu = Wh_GetIntSetting(L"Modules.GameOverlayShowGpu") != 0;
-    next.gameOverlayShowRam = Wh_GetIntSetting(L"Modules.GameOverlayShowRam") != 0;
-    next.gameOverlayShowDisk = Wh_GetIntSetting(L"Modules.GameOverlayShowDisk") != 0;
-    next.gameOverlayCompact = Wh_GetIntSetting(L"Modules.GameOverlayCompact") != 0;
+    next.gameOverlayShowFps = App_GetIntSetting(L"Modules.GameOverlayShowFps") != 0;
+    next.gameOverlayShowCpu = App_GetIntSetting(L"Modules.GameOverlayShowCpu") != 0;
+    next.gameOverlayShowGpu = App_GetIntSetting(L"Modules.GameOverlayShowGpu") != 0;
+    next.gameOverlayShowRam = App_GetIntSetting(L"Modules.GameOverlayShowRam") != 0;
+    next.gameOverlayShowDisk = App_GetIntSetting(L"Modules.GameOverlayShowDisk") != 0;
+    next.gameOverlayCompact = App_GetIntSetting(L"Modules.GameOverlayCompact") != 0;
     next.widgetOrder = GetStringSettingCopy(L"Widgets.Order");
     next.customWidgets = ParseCustomWidgets(GetStringSettingCopy(L"Widgets.Custom"));
-    next.tintOpacity = Clamp(Wh_GetIntSetting(L"Themes.TintIntensity") / 100.0f, 0.0f, 1.0f);
-    const int settingOpacity = Wh_GetIntSetting(L"Themes.PillOpacity");
-    const int localOpacity = Wh_GetIntValue(L"PillOpacityOverride", -1);
+    next.tintOpacity = Clamp(App_GetIntSetting(L"Themes.TintIntensity") / 100.0f, 0.0f, 1.0f);
+    const int settingOpacity = App_GetIntSetting(L"Themes.PillOpacity");
+    const int localOpacity = App_GetIntValue(L"PillOpacityOverride", -1);
     g_pillOpacityOverride.store(localOpacity);
-    g_gameOverlayPinned.store(Wh_GetIntValue(L"GameOverlayPinned", 0) != 0);
-    g_pinnedExpanded.store(Wh_GetIntValue(L"PinnedExpanded", 0) != 0);
+    g_gameOverlayPinned.store(App_GetIntValue(L"GameOverlayPinned", 0) != 0);
+    g_pinnedExpanded.store(App_GetIntValue(L"PinnedExpanded", 0) != 0);
     next.pillOpacity = Clamp((localOpacity >= 0 ? localOpacity : settingOpacity) / 100.0f,
                              0.35f, 1.0f);
-    next.gameOverlay = Wh_GetIntSetting(L"Modules.GameOverlay") != 0;
-    next.showMetricText = Wh_GetIntSetting(L"Modules.ShowMetricText") != 0;
-    next.weather = Wh_GetIntSetting(L"Modules.Weather") != 0;
+    next.gameOverlay = App_GetIntSetting(L"Modules.GameOverlay") != 0;
+    next.showMetricText = App_GetIntSetting(L"Modules.ShowMetricText") != 0;
+    next.weather = App_GetIntSetting(L"Modules.Weather") != 0;
     next.weatherCity = GetStringSettingWithFallback(L"Modules.WeatherCity", L"Weather.WeatherCity", L"CalendarWeather.WeatherCity");
-    next.weatherFahrenheit = Wh_GetIntSetting(L"Modules.WeatherFahrenheit") != 0;
-    next.lyrics = Wh_GetIntSetting(L"Modules.Lyrics") != 0;
-    next.lyricsVisualizer = Wh_GetIntSetting(L"Modules.LyricsVisualizer") != 0;
-    next.karaokeLyrics = Wh_GetIntSetting(L"Modules.KaraokeLyrics") != 0;
-    next.karaokeLetterGlow = Wh_GetIntSetting(L"Modules.KaraokeLetterGlow") != 0;
-    next.lyricsNeighborLinesVisible = Wh_GetIntSetting(L"Modules.LyricsNeighborLinesVisible") != 0;
-    next.lyricsOffsetMs = ClampInt(Wh_GetIntSetting(L"Modules.LyricsOffsetMs"),
+    next.weatherFahrenheit = App_GetIntSetting(L"Modules.WeatherFahrenheit") != 0;
+    next.lyrics = App_GetIntSetting(L"Modules.Lyrics") != 0;
+    next.lyricsVisualizer = App_GetIntSetting(L"Modules.LyricsVisualizer") != 0;
+    next.karaokeLyrics = App_GetIntSetting(L"Modules.KaraokeLyrics") != 0;
+    next.karaokeLetterGlow = App_GetIntSetting(L"Modules.KaraokeLetterGlow") != 0;
+    next.lyricsNeighborLinesVisible = App_GetIntSetting(L"Modules.LyricsNeighborLinesVisible") != 0;
+    next.lyricsOffsetMs = ClampInt(App_GetIntSetting(L"Modules.LyricsOffsetMs"),
                                    -kLyricsOffsetLimitMs, kLyricsOffsetLimitMs);
-    next.lyricsOffsetBtMs = ClampInt(Wh_GetIntSetting(L"Modules.LyricsOffsetBluetoothMs"),
+    next.lyricsOffsetBtMs = ClampInt(App_GetIntSetting(L"Modules.LyricsOffsetBluetoothMs"),
                                      -kLyricsOffsetLimitMs, kLyricsOffsetLimitMs);
     PublishLyricsOffsets(next.lyricsOffsetMs, next.lyricsOffsetBtMs);
-    next.lyricsCache = Wh_GetIntSetting(L"Modules.LyricsCache") != 0;
+    next.lyricsCache = App_GetIntSetting(L"Modules.LyricsCache") != 0;
     {
         const std::wstring capStr = GetStringSettingCopy(L"Modules.LyricsCacheMaxMB");
         int capMb = 25;  // default, also used if the value is unparsable
@@ -3618,46 +3014,46 @@ void LoadSettings() {
     }
     const std::wstring hideSec = GetStringSettingWithFallback(L"Behavior.AutoHideIdleSeconds", L"Appearance.AutoHideIdleSeconds");
     next.autoHideIdleSeconds = hideSec.empty() ? 0 : _wtoi(hideSec.c_str());
-    next.unhideOnHover = Wh_GetIntSetting(L"Behavior.UnhideOnHover") != 0;
-    next.alwaysOnTop = Wh_GetIntSetting(L"Behavior.AlwaysOnTop") != 0;
-    const int localExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1);
-    next.expandOnHover = localExpandOnHover >= 0 ? (localExpandOnHover != 0) : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
-    // Right-click toggle; stored with Wh_SetIntValue so it survives restarts.
-    next.collapsedLyrics = Wh_GetIntValue(L"CollapsedLyrics", 0) != 0;
-    next.lyricsPinnedFirst = Wh_GetIntValue(L"LyricsPinnedFirst", 0) != 0;
+    next.unhideOnHover = App_GetIntSetting(L"Behavior.UnhideOnHover") != 0;
+    next.alwaysOnTop = App_GetIntSetting(L"Behavior.AlwaysOnTop") != 0;
+    const int localExpandOnHover = App_GetIntValue(L"ExpandOnHoverOverride", -1);
+    next.expandOnHover = localExpandOnHover >= 0 ? (localExpandOnHover != 0) : (App_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
+    // Right-click toggle; stored with App_SetIntValue so it survives restarts.
+    next.collapsedLyrics = App_GetIntValue(L"CollapsedLyrics", 0) != 0;
+    next.lyricsPinnedFirst = App_GetIntValue(L"LyricsPinnedFirst", 0) != 0;
     {
         // Right-click choice wins until the Mod Settings value is changed.
-        const int mediaTabLyricsSetting = Wh_GetIntSetting(L"Modules.MediaTabLyrics") != 0 ? 1 : 0;
-        int mediaTabLyricsOverride = Wh_GetIntValue(L"MediaTabLyricsOverride", -1);
+        const int mediaTabLyricsSetting = App_GetIntSetting(L"Modules.MediaTabLyrics") != 0 ? 1 : 0;
+        int mediaTabLyricsOverride = App_GetIntValue(L"MediaTabLyricsOverride", -1);
         if (mediaTabLyricsOverride >= 0 &&
-            Wh_GetIntValue(L"MediaTabLyricsOverrideBase", -1) != mediaTabLyricsSetting) {
-            Wh_SetIntValue(L"MediaTabLyricsOverride", -1);
+            App_GetIntValue(L"MediaTabLyricsOverrideBase", -1) != mediaTabLyricsSetting) {
+            App_SetIntValue(L"MediaTabLyricsOverride", -1);
             mediaTabLyricsOverride = -1;
         }
         next.mediaTabLyrics = mediaTabLyricsOverride >= 0 ? (mediaTabLyricsOverride != 0)
                                                           : (mediaTabLyricsSetting != 0);
     }
-    next.autoDpiScale = Wh_GetIntSetting(L"Appearance.AutoDpiScale") != 0;
-    next.offsetX = Wh_GetIntSetting(L"Appearance.OffsetX");
-    next.offsetY = Wh_GetIntSetting(L"Appearance.OffsetY");
-    next.separateExpandedOffsetY = Wh_GetIntSetting(L"Appearance.SeparateExpandedOffsetY") != 0;
-    next.offsetYExpanded = Wh_GetIntSetting(L"Appearance.OffsetYExpanded");
+    next.autoDpiScale = App_GetIntSetting(L"Appearance.AutoDpiScale") != 0;
+    next.offsetX = App_GetIntSetting(L"Appearance.OffsetX");
+    next.offsetY = App_GetIntSetting(L"Appearance.OffsetY");
+    next.separateExpandedOffsetY = App_GetIntSetting(L"Appearance.SeparateExpandedOffsetY") != 0;
+    next.offsetYExpanded = App_GetIntSetting(L"Appearance.OffsetYExpanded");
 
 
     std::wstring shapeStr = GetStringSettingCopy(L"Appearance.ShapeStyle");
     static std::wstring s_lastConfiguredShape = L"";
     if (!shapeStr.empty() && shapeStr != s_lastConfiguredShape) {
         s_lastConfiguredShape = shapeStr;
-        Wh_SetIntValue(L"W11StyleOverride", -1);
-        Wh_SetIntValue(L"NotchStyleOverride", -1);
+        App_SetIntValue(L"W11StyleOverride", -1);
+        App_SetIntValue(L"NotchStyleOverride", -1);
     }
     bool baseW11 = EqualsNoCase(shapeStr, L"w11");
     bool baseNotch = EqualsNoCase(shapeStr, L"notch");
 
-    const int localW11Style = Wh_GetIntValue(L"W11StyleOverride", -1);
+    const int localW11Style = App_GetIntValue(L"W11StyleOverride", -1);
     next.w11Style = localW11Style >= 0 ? (localW11Style != 0) : baseW11;
 
-    const int localNotchStyle = Wh_GetIntValue(L"NotchStyleOverride", -1);
+    const int localNotchStyle = App_GetIntValue(L"NotchStyleOverride", -1);
     next.notchStyle = localNotchStyle >= 0 ? (localNotchStyle != 0) : baseNotch;
 
     // A bottom-anchored island cannot be a top-edge macOS notch.
@@ -3667,10 +3063,10 @@ void LoadSettings() {
 
     // Strip mode: right-click choice wins until the Mod Settings value is changed.
     {
-        const int stripSetting = Wh_GetIntSetting(L"Appearance.StripMode") != 0 ? 1 : 0;
-        int stripOverride = Wh_GetIntValue(L"StripModeOverride", -1);
-        if (stripOverride >= 0 && Wh_GetIntValue(L"StripModeOverrideBase", -1) != stripSetting) {
-            Wh_SetIntValue(L"StripModeOverride", -1);
+        const int stripSetting = App_GetIntSetting(L"Appearance.StripMode") != 0 ? 1 : 0;
+        int stripOverride = App_GetIntValue(L"StripModeOverride", -1);
+        if (stripOverride >= 0 && App_GetIntValue(L"StripModeOverrideBase", -1) != stripSetting) {
+            App_SetIntValue(L"StripModeOverride", -1);
             stripOverride = -1;
         }
         next.stripMode = stripOverride >= 0 ? (stripOverride != 0) : (stripSetting != 0);
@@ -3701,7 +3097,7 @@ void LoadSettings() {
     // default hands control back to the preset.
     //
     // `defaultHexes` deliberately lists the *historical* defaults as well as the
-    // current one. Retiring the old palettes moved these defaults, and Windhawk
+    // current one. Retiring the old palettes moved these defaults, and the settings store
     // keeps whatever value is already stored in a user's config -- so someone who
     // never touched the hex fields would still be carrying "#0D0D0F" from the old
     // OLED Black default. Matching only the current default would read that as a
@@ -3756,8 +3152,8 @@ void LoadSettings() {
     // The active palette is persisted as an integer so the right-click menu can
     // change it without rewriting the settings file. Migrate the old key across
     // once, since the integers were renumbered when the palettes changed.
-    if (Wh_GetIntValue(kThemeValueName, -1) < 0) {
-        const int legacy = Wh_GetIntValue(kLegacyThemeValueName, -1);
+    if (App_GetIntValue(kThemeValueName, -1) < 0) {
+        const int legacy = App_GetIntValue(kLegacyThemeValueName, -1);
         if (legacy >= 0) {
             int migrated;
             switch (legacy) {
@@ -3768,7 +3164,7 @@ void LoadSettings() {
                 case 4:  migrated = 1; break;                  // Fluent Design -> Graphite
                 default: migrated = kCustomThemeIndex; break;   // out of range meant Custom
             }
-            Wh_SetIntValue(kThemeValueName, migrated);
+            App_SetIntValue(kThemeValueName, migrated);
         }
     }
 
@@ -3777,11 +3173,11 @@ void LoadSettings() {
         s_lastConfiguredPreset = themePresetStr;
         const int fromSettings = ThemeIndexFromId(themePresetStr);
         if (fromSettings >= 0) {
-            Wh_SetIntValue(kThemeValueName, fromSettings);
+            App_SetIntValue(kThemeValueName, fromSettings);
         }
     }
 
-    const int theme = Wh_GetIntValue(kThemeValueName, -1);
+    const int theme = App_GetIntValue(kThemeValueName, -1);
     if (theme >= 0 && theme < kCustomThemeIndex) {
         next.themePreset = static_cast<ThemePreset>(theme);
         applyPreset(next, theme);
@@ -3810,9 +3206,9 @@ void LoadSettings() {
         next.pillOpacity = 0.88f;
     }
 
-    next.borderMergedMode = Wh_GetIntSetting(L"Appearance.BorderMergedMode") != 0;
-    next.autoHideFullscreen = Wh_GetIntSetting(L"Behavior.AutoHideFullscreen") != 0;
-    next.hardwareMonitorModule = Wh_GetIntSetting(L"Modules.HardwareMonitorModule") != 0;
+    next.borderMergedMode = App_GetIntSetting(L"Appearance.BorderMergedMode") != 0;
+    next.autoHideFullscreen = App_GetIntSetting(L"Behavior.AutoHideFullscreen") != 0;
+    next.hardwareMonitorModule = App_GetIntSetting(L"Modules.HardwareMonitorModule") != 0;
     const std::wstring borderModeStr = GetStringSettingCopy(L"Themes.ContourBorderMode");
     if (EqualsNoCase(borderModeStr, L"borderless")) {
         next.contourBorderMode = ContourBorderMode::Borderless;
@@ -3827,14 +3223,14 @@ void LoadSettings() {
         next.contourBorderEnabled = true;  // no such setting; the mode dropdown drives this
         next.contourBorderMode = next.contourBorderEnabled ? ContourBorderMode::Default : ContourBorderMode::Borderless;
     }
-    next.clockAccentGlow = Wh_GetIntSetting(L"Themes.ClockAccentGlow") != 0;
+    next.clockAccentGlow = App_GetIntSetting(L"Themes.ClockAccentGlow") != 0;
     bool settingsChangedWhileHidden = (g_autoHiddenParked.load() || g_manuallyHidden.load());
     bool unhideRequested = (next.autoHideIdleSeconds == 0) ||
                            (next.unhideOnHover && !g_settings.unhideOnHover);
     if (unhideRequested || (settingsChangedWhileHidden && next.autoHideIdleSeconds == 0)) {
         g_autoHiddenParked = false;
         g_manuallyHidden = false;
-        Wh_SetIntValue(L"ManuallyHidden", 0);
+        App_SetIntValue(L"ManuallyHidden", 0);
         g_hotkeyUnhideUntil.store(NowSeconds() + (next.autoHideIdleSeconds > 0 ? next.autoHideIdleSeconds : 6.0));
         if (g_hwnd) {
             ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
@@ -3843,7 +3239,7 @@ void LoadSettings() {
     } else if (settingsChangedWhileHidden && next.unhideOnHover) {
         g_autoHiddenParked = false;
         g_manuallyHidden = false;
-        Wh_SetIntValue(L"ManuallyHidden", 0);
+        App_SetIntValue(L"ManuallyHidden", 0);
         g_hotkeyUnhideUntil.store(NowSeconds() + (next.autoHideIdleSeconds > 0 ? next.autoHideIdleSeconds : 6.0));
         if (g_hwnd) {
             ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
@@ -3852,9 +3248,9 @@ void LoadSettings() {
     }
 
     // Privacy Indicators: unified reading with complete fallback to legacy keys
-    next.privacyDots = Wh_GetIntSetting(L"Indicators.PrivacyDots") != 0;
-    next.privacyDotsMic = Wh_GetIntSetting(L"Indicators.PrivacyDotsMic") != 0;
-    next.privacyDotsCam = Wh_GetIntSetting(L"Indicators.PrivacyDotsCam") != 0;
+    next.privacyDots = App_GetIntSetting(L"Indicators.PrivacyDots") != 0;
+    next.privacyDotsMic = App_GetIntSetting(L"Indicators.PrivacyDotsMic") != 0;
+    next.privacyDotsCam = App_GetIntSetting(L"Indicators.PrivacyDotsCam") != 0;
     next.privacyDotsPulse = true;  // no such setting; pulsing is always on
 
     std::wstring micHexStr = GetStringSettingWithFallback(L"Indicators.PrivacyDotsMicHex", L"Indicators.MicDotHex", L"Modules.PrivacyDotsMicHex");
@@ -3870,7 +3266,7 @@ void LoadSettings() {
     next.camDotColor = next.privacyDotsCamHex;
 
     g_pinnedExpanded.store(false);
-    Wh_SetIntValue(L"PinnedExpanded", 0);
+    App_SetIntValue(L"PinnedExpanded", 0);
 
     // Compare-then-publish under one lock so the change flags describe exactly
     // the transition we are about to commit. Two LoadSettings() calls can run
@@ -3915,7 +3311,7 @@ void LoadSettings() {
     // the very first LoadSettings() call (at mod init, before StartThreads())
     // runs with g_hwnd still null, so ApplyHideShowHotkey() no-ops there and
     // RenderThreadProc does the initial registration itself right after
-    // CreateWindowExW. Every later call (e.g. from WhTool_ModSettingsChanged)
+    // CreateWindowExW. Every later call (e.g. from AppModSettingsChanged)
     // re-registers live so hotkey edits apply without a mod restart.
     // Posted, not called: UnregisterHotKey / RegisterHotKey fail with
     // ERROR_WINDOW_OF_OTHER_THREAD from this thread, which left the old
@@ -4400,7 +3796,7 @@ void ApplyHideShowHotkey() {
             g_registeredHotkeyVk = g_settings.hideShowVk;
             g_hotkeyRegistered = true;
         } else {
-            Wh_Log(L"Failed to register hide/show hotkey (error %lu).", GetLastError());
+            App_Log(L"Failed to register hide/show hotkey (error %lu).", GetLastError());
         }
     }
 }
@@ -5351,9 +4747,7 @@ bool IsIgnorableForegroundWindow(HWND hwnd, const std::wstring& title) {
            cls == L"shell_traywnd" ||
            cls == L"workerw" ||
            cls == L"progman" ||
-           lowerTitle.find(L"windhawk") != std::wstring::npos ||
-           base == L"explorer.exe" ||
-           base == L"windhawk.exe";
+           base == L"explorer.exe";
 }
 
 BOOL CALLBACK FindMediaSourceWindowProc(HWND hwnd, LPARAM lParam) {
@@ -6040,7 +5434,7 @@ DWORD WINAPI MediaThreadProc(void*) {
             }
         } catch (...) {
             if (!loggedUnavailable) {
-                Wh_Log(L"WinRT media session unavailable; media module will fall back to idle.");
+                App_Log(L"WinRT media session unavailable; media module will fall back to idle.");
                 loggedUnavailable = true;
             }
         }
@@ -6240,7 +5634,7 @@ DWORD WINAPI NotificationThreadProc(void*) {
         uint64_t msSinceProcessStart = (st.QuadPart - ct.QuadPart) / 10000;
         if (msSinceProcessStart < 30000) {
             DWORD waitTime = 30000 - (DWORD)msSinceProcessStart;
-            Wh_Log(L"Process started recently. Delaying UserNotificationListener init by %d ms to let UWP subsystem load...", waitTime);
+            App_Log(L"Process started recently. Delaying UserNotificationListener init by %d ms to let UWP subsystem load...", waitTime);
             WaitForSingleObject(g_stopEvent, waitTime);
         }
     }
@@ -6255,12 +5649,12 @@ DWORD WINAPI NotificationThreadProc(void*) {
                         // Actionable: this is a Windows privacy switch, not a
                         // mod setting, and it is the usual reason the module
                         // stays silent when everything else is configured.
-                        Wh_Log(L"Notification listener permission DENIED by Windows. "
+                        App_Log(L"Notification listener permission DENIED by Windows. "
                                L"Enable Settings > Privacy & security > Notifications > "
                                L"\"Let apps access your notifications\", then restart the mod. "
                                L"Retrying meanwhile...");
                     } else {
-                        Wh_Log(L"Notification listener permission not granted or UWP subsystem not ready on boot (status: %d); retrying connection loop...", (int)access);
+                        App_Log(L"Notification listener permission not granted or UWP subsystem not ready on boot (status: %d); retrying connection loop...", (int)access);
                     }
                     accessLogged = true;
                 }
@@ -6269,7 +5663,7 @@ DWORD WINAPI NotificationThreadProc(void*) {
             }
 
             if (accessLogged) {
-                Wh_Log(L"WinRT UserNotificationListener successfully connected.");
+                App_Log(L"WinRT UserNotificationListener successfully connected.");
                 accessLogged = false;
             }
 
@@ -6367,10 +5761,10 @@ DWORD WINAPI NotificationThreadProc(void*) {
                             if (nex.to_abi() == static_cast<int32_t>(0x80004001) || nex.to_abi() == static_cast<int32_t>(0x80040154)) { // E_NOTIMPL or REGDB_E_CLASSNOTREG
                                 // UWP subsystem not ready, skip without spamming logs
                             } else {
-                                Wh_Log(L"Failed to parse a notification (0x%08X); skipping.", nex.to_abi());
+                                App_Log(L"Failed to parse a notification (0x%08X); skipping.", nex.to_abi());
                             }
                         } catch (...) {
-                            Wh_Log(L"Failed to parse a notification; skipping.");
+                            App_Log(L"Failed to parse a notification; skipping.");
                         }
                     }
 
@@ -6379,16 +5773,16 @@ DWORD WINAPI NotificationThreadProc(void*) {
                     const HRESULT hr = ex.to_abi();
                     if (hr == static_cast<HRESULT>(0x80004001) || hr == static_cast<HRESULT>(0x80040154)) { // E_NOTIMPL or REGDB_E_CLASSNOTREG
                         if (!accessLogged) {
-                            Wh_Log(L"Notification listener UWP subsystem not fully ready (0x%08X). Retrying in background...", hr);
+                            App_Log(L"Notification listener UWP subsystem not fully ready (0x%08X). Retrying in background...", hr);
                             accessLogged = true;
                         }
                     } else {
-                        Wh_Log(L"NotificationThreadProc inner loop WinRT error: %s (0x%08X); reconnecting...", ex.message().c_str(), hr);
+                        App_Log(L"NotificationThreadProc inner loop WinRT error: %s (0x%08X); reconnecting...", ex.message().c_str(), hr);
                     }
                     WaitForSingleObject(g_stopEvent, 3000);
                     break;
                 } catch (...) {
-                    Wh_Log(L"NotificationThreadProc inner loop unknown exception; reconnecting...");
+                    App_Log(L"NotificationThreadProc inner loop unknown exception; reconnecting...");
                     WaitForSingleObject(g_stopEvent, 3000);
                     break;
                 }
@@ -6397,13 +5791,13 @@ DWORD WINAPI NotificationThreadProc(void*) {
             }
         } catch (const winrt::hresult_error& ex) {
             if (!accessLogged) {
-                Wh_Log(L"NotificationThreadProc connection error: %s (0x%08X). Retrying in 3s...", ex.message().c_str(), ex.to_abi());
+                App_Log(L"NotificationThreadProc connection error: %s (0x%08X). Retrying in 3s...", ex.message().c_str(), ex.to_abi());
                 accessLogged = true;
             }
             WaitForSingleObject(g_stopEvent, 3000);
         } catch (...) {
             if (!accessLogged) {
-                Wh_Log(L"NotificationThreadProc unknown connection exception. Retrying in 3s...");
+                App_Log(L"NotificationThreadProc unknown connection exception. Retrying in 3s...");
                 accessLogged = true;
             }
             WaitForSingleObject(g_stopEvent, 3000);
@@ -6536,14 +5930,14 @@ static const DEVPROPKEY PKEY_Bluetooth_Battery = {
 
 int TryReadClassicBluetoothBatteryPercent(uint64_t address) {
     if (!address) {
-        Wh_Log(L"BT battery: no address to search for.");
+        App_Log(L"BT battery: no address to search for.");
         return -1;
     }
 
     wchar_t addrHex[16] = {};
     swprintf_s(addrHex, L"%012llX", static_cast<unsigned long long>(address));
     const std::wstring addrLower = ToLowerCopy(addrHex);
-    Wh_Log(L"BT battery: searching devnodes for address %s", addrLower.c_str());
+    App_Log(L"BT battery: searching devnodes for address %s", addrLower.c_str());
 
     // Enumerate everything the Bluetooth bus driver (BTHENUM) exposes,
     // regardless of which device setup class it landed in. This is broader
@@ -6554,10 +5948,10 @@ int TryReadClassicBluetoothBatteryPercent(uint64_t address) {
         nullptr, nullptr, nullptr);
 
     if (deviceInfoSet == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"BT battery: SetupDiGetClassDevsExW(BTHENUM) failed (0x%lx), falling back to class GUID.", GetLastError());
+        App_Log(L"BT battery: SetupDiGetClassDevsExW(BTHENUM) failed (0x%lx), falling back to class GUID.", GetLastError());
         deviceInfoSet = SetupDiGetClassDevsW(&kGuidDevClassBluetooth, nullptr, nullptr, DIGCF_PRESENT);
         if (deviceInfoSet == INVALID_HANDLE_VALUE) {
-            Wh_Log(L"BT battery: fallback enumeration also failed.");
+            App_Log(L"BT battery: fallback enumeration also failed.");
             return -1;
         }
     }
@@ -6579,25 +5973,25 @@ int TryReadClassicBluetoothBatteryPercent(uint64_t address) {
         }
 
         ++matchedCount;
-        Wh_Log(L"BT battery: matched devnode %s", instanceId);
+        App_Log(L"BT battery: matched devnode %s", instanceId);
 
         DEVPROPTYPE propType = 0;
         BYTE battery = 0;
         DWORD required = 0;
         if (SetupDiGetDevicePropertyW(deviceInfoSet, &devInfoData, &PKEY_Bluetooth_Battery,
                                       &propType, &battery, sizeof(battery), &required, 0)) {
-            Wh_Log(L"BT battery: property present on this devnode, type=%lu value=%u", propType, battery);
+            App_Log(L"BT battery: property present on this devnode, type=%lu value=%u", propType, battery);
             if (propType == DEVPROP_TYPE_BYTE && battery != 0xFF) {
                 result = ClampInt(static_cast<int>(battery), 0, 100);
                 break;
             }
         } else {
-            Wh_Log(L"BT battery: PKEY_Bluetooth_Battery not set on this devnode yet (error 0x%lx).", GetLastError());
+            App_Log(L"BT battery: PKEY_Bluetooth_Battery not set on this devnode yet (error 0x%lx).", GetLastError());
         }
     }
 
     if (matchedCount == 0) {
-        Wh_Log(L"BT battery: no devnode instance ID contained address %s.", addrLower.c_str());
+        App_Log(L"BT battery: no devnode instance ID contained address %s.", addrLower.c_str());
     }
 
     SetupDiDestroyDeviceInfoList(deviceInfoSet);
@@ -6676,7 +6070,7 @@ void HandleBluetoothConnected(
         return;
     }
 
-    Wh_Log(L"Bluetooth: device connected.");  // name not logged (privacy)
+    App_Log(L"Bluetooth: device connected.");  // name not logged (privacy)
 
     const uint64_t myGeneration = ++g_bluetoothConnectGeneration;
     const std::wstring deviceId = info.Id().c_str();
@@ -6717,7 +6111,7 @@ void HandleBluetoothConnected(
                     if (g_bluetoothConnectGeneration.load() == myGeneration &&
                         g_state.bluetoothDevice.connected) {
                         g_state.bluetoothDevice.batteryPercent = battery;
-                        Wh_Log(L"Bluetooth: battery arrived late (%d%%) on retry %d.", battery, attempt + 1);
+                        App_Log(L"Bluetooth: battery arrived late (%d%%) on retry %d.", battery, attempt + 1);
                     }
                     TriggerNudge();
                     break;
@@ -6758,7 +6152,7 @@ void HandleBluetoothDisconnected(
         name = L"Bluetooth Device";
     }
 
-    Wh_Log(L"Bluetooth: device disconnected.");  // name not logged (privacy)
+    App_Log(L"Bluetooth: device disconnected.");  // name not logged (privacy)
 
     BluetoothDeviceSnapshot snapshot;
     snapshot.active = true;
@@ -6828,9 +6222,9 @@ DWORD WINAPI BluetoothThreadProc(void*) {
 
             watcher.Start();
             watchers.push_back(watcher);
-            Wh_Log(L"Bluetooth: %s watcher started.", label);
+            App_Log(L"Bluetooth: %s watcher started.", label);
         } catch (...) {
-            Wh_Log(L"Bluetooth: failed to start %s watcher.", label);
+            App_Log(L"Bluetooth: failed to start %s watcher.", label);
         }
     };
 
@@ -7164,7 +6558,7 @@ std::string HttpGet(const wchar_t* host, const wchar_t* path, bool https = true)
     std::string response;
     HINTERNET hSession = WinHttpOpen(L"DynamicIsland/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) {
-        Wh_Log(L"Weather HttpGet: WinHttpOpen failed with error %lu", GetLastError());
+        App_Log(L"Weather HttpGet: WinHttpOpen failed with error %lu", GetLastError());
         return response;
     }
 
@@ -7183,20 +6577,20 @@ std::string HttpGet(const wchar_t* host, const wchar_t* path, bool https = true)
                             buffer[downloaded] = '\0';
                             response.append(buffer.data());
                         } else {
-                            Wh_Log(L"Weather HttpGet: WinHttpReadData failed with error %lu", GetLastError());
+                            App_Log(L"Weather HttpGet: WinHttpReadData failed with error %lu", GetLastError());
                         }
                     }
                 } while (size > 0);
             } else {
-                Wh_Log(L"Weather HttpGet: WinHttpSendRequest/ReceiveResponse failed with error %lu", GetLastError());
+                App_Log(L"Weather HttpGet: WinHttpSendRequest/ReceiveResponse failed with error %lu", GetLastError());
             }
             WinHttpCloseHandle(hRequest);
         } else {
-            Wh_Log(L"Weather HttpGet: WinHttpOpenRequest failed with error %lu", GetLastError());
+            App_Log(L"Weather HttpGet: WinHttpOpenRequest failed with error %lu", GetLastError());
         }
         WinHttpCloseHandle(hConnect);
     } else {
-        Wh_Log(L"Weather HttpGet: WinHttpConnect failed with error %lu", GetLastError());
+        App_Log(L"Weather HttpGet: WinHttpConnect failed with error %lu", GetLastError());
     }
     WinHttpCloseHandle(hSession);
     return response;
@@ -7357,13 +6751,13 @@ DWORD WINAPI WeatherThreadProc(void*) {
             }
         }
 
-        Wh_Log(L"Weather: requesting from wttr.in.");  // path contains the city (privacy)
+        App_Log(L"Weather: requesting from wttr.in.");  // path contains the city (privacy)
         std::string wRes = HttpGet(L"wttr.in", url.c_str(), true);
 
         bool weatherCommitted = false;
 
         if (!wRes.empty()) {
-            Wh_Log(L"Weather: Received response from wttr.in (size: %zu bytes)", wRes.size());
+            App_Log(L"Weather: Received response from wttr.in (size: %zu bytes)", wRes.size());
             float temp = 0.0f;
             int code = 0;
             std::wstring desc = L"";
@@ -7461,12 +6855,12 @@ DWORD WINAPI WeatherThreadProc(void*) {
 
                 std::wstring finalCity = cityOverride.empty() ? cityLabel : cityOverride;
                 if (weatherCommitted) {
-                    Wh_Log(L"Weather: parsed response.");  // city/conditions not logged (privacy)
+                    App_Log(L"Weather: parsed response.");  // city/conditions not logged (privacy)
                 } else {
-                    Wh_Log(L"Weather: response had no usable reading, keeping previous data.");
+                    App_Log(L"Weather: response had no usable reading, keeping previous data.");
                 }
             } else {
-                Wh_Log(L"Weather: Failed to find \"current_condition\" in response.");
+                App_Log(L"Weather: Failed to find \"current_condition\" in response.");
             }
 
             if (weatherCommitted) {
@@ -7484,7 +6878,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
                 g_state.weather.lastUpdated = NowSeconds();
             }
         } else {
-            Wh_Log(L"Weather: HttpGet returned empty response.");
+            App_Log(L"Weather: HttpGet returned empty response.");
         }
 
         // Retry soon after a failure instead of leaving the dashboard empty for
@@ -7522,7 +6916,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
 // ── Lyrics (LRCLIB, https://lrclib.net) ──────────────────────────────────────
 // User-Agent sent to LRCLIB.
 constexpr wchar_t kLyricsUserAgent[] =
-    L"DynamicIslandForWindows/" WH_MOD_VERSION L" (https://github.com/algo-yash/windows-island)";
+    L"DynamicIslandForWindows/" APP_MOD_VERSION L" (https://github.com/algo-yash/windows-island)";
 
 bool IsUrlSafeChar(unsigned char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
@@ -7886,14 +7280,14 @@ void CountersAdjust(int dCount, int64_t dBytes) {
 }
 
 // ---- cache folder -------------------------------------------------------------
-// Windhawk mod storage directory \lyrics. Strictly kept inside mod storage.
+// App storage directory \lyrics. Strictly kept inside app storage.
 const std::wstring& CacheDir(bool create) {
     static std::wstring dir;
     static bool resolved = false;
     if (!resolved) {
         resolved = true;
         wchar_t storagePath[MAX_PATH] = {};
-        if (Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
+        if (App_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
             dir = std::wstring(storagePath) + L"\\lyrics";
         }
     }
@@ -8235,7 +7629,7 @@ void WriteEntryToDisk(const Entry& e, const std::wstring& title, const std::wstr
     const uint64_t oldSize = hadOld ? ((static_cast<uint64_t>(old.nFileSizeHigh) << 32) | old.nFileSizeLow) : 0;
 
     if (!WriteFileAtomic(path, data)) {
-        Wh_Log(L"Lyrics cache: could not write %s (error %lu).", path.c_str(), GetLastError());
+        App_Log(L"Lyrics cache: could not write %s (error %lu).", path.c_str(), GetLastError());
         return;
     }
     if (hadOld) {
@@ -8389,7 +7783,7 @@ void ClearAll() noexcept {
         g_lyricsCacheBytes.store(0, std::memory_order_relaxed);
         g_scannedOnce = false;  // next housekeeping pass rescans for exact numbers
         g_cleanupDue = false;
-        Wh_Log(L"Lyrics cache cleared.");
+        App_Log(L"Lyrics cache cleared.");
     } catch (...) {
     }
 }
@@ -8797,7 +8191,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
         {
             LyricsSnapshot cached;
             if (LyricsCache::Lookup(cacheKeys, diskCacheOn, title, artist, &cached)) {
-                Wh_Log(L"Lyrics: cache hit.");  // track not logged (privacy)
+                App_Log(L"Lyrics: cache hit.");  // track not logged (privacy)
                 std::lock_guard lock(g_stateMutex);
                 if (g_state.media.title == title && g_state.media.artist == artist) {
                     g_state.lyrics = std::move(cached);
@@ -8815,7 +8209,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
         }
 
         const int durationSec = endTicks > 0 ? static_cast<int>(endTicks / 10000000.0 + 0.5) : 0;
-        Wh_Log(L"Lyrics: requesting (attempt %d).", failCount + 1);  // track not logged (privacy)
+        App_Log(L"Lyrics: requesting (attempt %d).", failCount + 1);  // track not logged (privacy)
 
         LyricsPick pick;
         bool definitive = true;
@@ -8834,7 +8228,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
         } else if (definitive) {
             snap.notFound = true;   // LRCLIB really has nothing for this track
             failCount = 0;
-            Wh_Log(L"Lyrics: no lyrics found for the current track.");
+            App_Log(L"Lyrics: no lyrics found for the current track.");
         } else {
             // Network / 429 / 5xx: NOT "not found". Back off and retry.
             ++failCount;
@@ -8842,7 +8236,7 @@ DWORD WINAPI LyricsThreadProc(void*) {
             retryAtSec = NowSeconds() + kBackoff[std::min<size_t>(failCount - 1, 3)];
             snap.fetching = (failCount < 3);
             snap.notFound = (failCount >= 3);
-            Wh_Log(L"Lyrics: request FAILED for %s - %s (fail #%d), retrying later.",
+            App_Log(L"Lyrics: request FAILED for %s - %s (fail #%d), retrying later.",
                    artist.c_str(), title.c_str(), failCount);
         }
 
@@ -8973,7 +8367,7 @@ DWORD WINAPI AudioThreadProc(void*) {
                     mediaPlayingNow = g_state.media.playing;
                 }
                 if (mediaPlayingNow && (now - lastPacketTime) > 5.0) {
-                    Wh_Log(L"Audio loopback capture appears stalled while media is playing; reconnecting...");
+                    App_Log(L"Audio loopback capture appears stalled while media is playing; reconnecting...");
                     break;
                 }
             }
@@ -9257,7 +8651,7 @@ void UpdateDefaultOutputBluetoothFlag(IMMDevice* device) {
         static bool s_loggedReadFailure = false;
         if (!s_loggedReadFailure) {
             s_loggedReadFailure = true;
-            Wh_Log(L"Lyrics sync: could not read the output's enumerator name; treating it as non-Bluetooth.");
+            App_Log(L"Lyrics sync: could not read the output's enumerator name; treating it as non-Bluetooth.");
         }
     }
 
@@ -9265,7 +8659,7 @@ void UpdateDefaultOutputBluetoothFlag(IMMDevice* device) {
     const bool changed = g_defaultOutputIsBluetooth.exchange(isBluetooth, std::memory_order_relaxed) != isBluetooth;
     if (changed || !s_logged) {
         s_logged = true;
-        Wh_Log(L"Lyrics sync: default audio output is %s.", isBluetooth ? L"Bluetooth" : L"not Bluetooth");
+        App_Log(L"Lyrics sync: default audio output is %s.", isBluetooth ? L"Bluetooth" : L"not Bluetooth");
     }
     if (changed) {
         g_layoutDirty = true;
@@ -9441,7 +8835,7 @@ int ReadPanelBrightness(bool onAc) {
                           OPEN_EXISTING, 0, nullptr);
     }
     if (lcd == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"Brightness: cannot open the LCD device (error %lu), retrying in 30s", GetLastError());
+        App_Log(L"Brightness: cannot open the LCD device (error %lu), retrying in 30s", GetLastError());
         s_retryAt = now + 30.0;
         return -1;
     }
@@ -9453,7 +8847,7 @@ int ReadPanelBrightness(bool onAc) {
     const DWORD error = ok ? 0 : GetLastError();
     CloseHandle(lcd);
     if (!ok) {
-        Wh_Log(L"Brightness: query failed (error %lu, %lu bytes), retrying in 30s", error, returned);
+        App_Log(L"Brightness: query failed (error %lu, %lu bytes), retrying in 30s", error, returned);
         s_retryAt = now + 30.0;
         return -1;
     }
@@ -9461,7 +8855,7 @@ int ReadPanelBrightness(bool onAc) {
     static bool s_loggedFirst = false;
     if (!s_loggedFirst) {
         s_loggedFirst = true;
-        Wh_Log(L"Brightness: policy=%d ac=%d dc=%d", db.policy, db.acBrightness, db.dcBrightness);
+        App_Log(L"Brightness: policy=%d ac=%d dc=%d", db.policy, db.acBrightness, db.dcBrightness);
     }
     // Pick the level for the current power source, falling back to the other one
     // when the driver only reports one of them.
@@ -9573,7 +8967,7 @@ bool ConsentStoreEntryInUse(HKEY key) {
     // be an indicator that silently stops working with nothing to explain it.
     static std::atomic<bool> loggedMissingStart{false};
     if (!loggedMissingStart.exchange(true)) {
-        Wh_Log(L"Privacy indicator: a ConsentStore entry has LastUsedTimeStop=0 but no "
+        App_Log(L"Privacy indicator: a ConsentStore entry has LastUsedTimeStop=0 but no "
                L"readable REG_QWORD LastUsedTimeStart; treating it as not in use.");
     }
     return false;
@@ -9654,7 +9048,7 @@ bool IsCameraActive(std::wstring* outAppName = nullptr) {
 }
 
 void UpdateProgressSnapshot() {
-    const int progress = Wh_GetIntValue(L"ProgressPercent", -1);
+    const int progress = App_GetIntValue(L"ProgressPercent", -1);
     std::lock_guard lock(g_stateMutex);
     g_state.progress.active = progress >= 0 && progress <= 100;
     g_state.progress.percent = ClampInt(progress, 0, 100);
@@ -10135,7 +9529,7 @@ int LookupRowAtContentPoint(const MediaContentPoint& pt, int rowCount, bool head
 
 // Wikimedia asks API clients to send a descriptive User-Agent with contact info.
 constexpr wchar_t kLookupUserAgent[] =
-    L"DynamicIslandForWindows/" WH_MOD_VERSION L" (https://github.com/algo-yash/windows-island) QuickLookup";
+    L"DynamicIslandForWindows/" APP_MOD_VERSION L" (https://github.com/algo-yash/windows-island) QuickLookup";
 
 // Bumped for every new request AND when the card is dismissed. A worker only
 // publishes if its id is still current, so a slow reply can never resurrect a card
@@ -10951,7 +10345,7 @@ void SubmitLookup(const std::wstring& rawText) {
     const uint64_t id = PublishNewLookup(snap, false);
 
     // The query text is deliberately not logged.
-    Wh_Log(L"Quick Lookup: request started.");
+    App_Log(L"Quick Lookup: request started.");
     std::thread([id, query, key]() {
         try {
             QuickLookup::Result result;
@@ -10960,9 +10354,9 @@ void SubmitLookup(const std::wstring& rawText) {
                 QuickLookup::CacheStore(key, outcome == QuickLookup::Outcome::Found, result);
             }
             QuickLookup::ApplyResult(id, query, outcome == QuickLookup::Outcome::Found, result);
-            Wh_Log(L"Quick Lookup: finished (outcome %d).", static_cast<int>(outcome));
+            App_Log(L"Quick Lookup: finished (outcome %d).", static_cast<int>(outcome));
         } catch (...) {
-            Wh_Log(L"Quick Lookup: lookup threw an exception.");
+            App_Log(L"Quick Lookup: lookup threw an exception.");
         }
     }).detach();
 }
@@ -11284,7 +10678,7 @@ void ApplyLookupHotkey() {
     if (RegisterHotKey(hwnd, ID_LOOKUP_HOTKEY, settings.lookupModifiers, settings.lookupVk)) {
         g_lookupHotkeyRegistered = true;
     } else {
-        Wh_Log(L"Failed to register Quick Lookup hotkey (error %lu).", GetLastError());
+        App_Log(L"Failed to register Quick Lookup hotkey (error %lu).", GetLastError());
     }
 }
 
@@ -12040,7 +11434,7 @@ void RunRecognition(uint64_t id, bool useMic, int seconds) {
 
     SignatureGenerator gen;
     gen.Feed(cap.samples.data(), cap.samples.size());
-    Wh_Log(L"Song recognition: %zu peaks from %zu samples.", gen.PeakCount(), cap.samples.size());
+    App_Log(L"Song recognition: %zu peaks from %zu samples.", gen.PeakCount(), cap.samples.size());
     if (gen.PeakCount() < 8) {
         fail(SongIdStatus::NoMatch, L"Not enough detail in the audio", 5.0);
         return;
@@ -12060,7 +11454,7 @@ void RunRecognition(uint64_t id, bool useMic, int seconds) {
     if (!res.ok) { fail(SongIdStatus::Error, L"Couldn't reach Shazam", 6.0); return; }
     if (res.status == 429) { fail(SongIdStatus::Error, L"Shazam is rate limiting - try again soon", 7.0); return; }
     if (res.status != 200) {
-        Wh_Log(L"Song recognition: HTTP %lu from Shazam.", res.status);
+        App_Log(L"Song recognition: HTTP %lu from Shazam.", res.status);
         fail(SongIdStatus::Error, L"Shazam returned an error", 6.0);
         return;
     }
@@ -12104,7 +11498,7 @@ void Worker(uint64_t id, bool useMic, int seconds) {
     try {
         RunRecognition(id, useMic, seconds);
     } catch (...) {
-        Wh_Log(L"Song recognition: unexpected exception.");
+        App_Log(L"Song recognition: unexpected exception.");
         SongIdUpdate(id, [](SongIdSnapshot& s) {
             s.status = SongIdStatus::Error;
             s.message = L"Song recognition failed";
@@ -12193,7 +11587,7 @@ void ApplySongIdHotkey() {
     if (RegisterHotKey(hwnd, ID_SONGID_HOTKEY, settings.songIdModifiers, settings.songIdVk)) {
         g_songIdHotkeyRegistered = true;
     } else {
-        Wh_Log(L"Failed to register song recognition hotkey (error %lu).", GetLastError());
+        App_Log(L"Failed to register song recognition hotkey (error %lu).", GetLastError());
     }
 }
 
@@ -12386,7 +11780,7 @@ void SendMediaTransportCommand(int cmd) {
                 // Not escalated to a media key on purpose (see above). Logged so
                 // a player that genuinely refuses transport control is
                 // diagnosable from the mod log.
-                Wh_Log(L"Media transport command %d was refused by the session.", cmd);
+                App_Log(L"Media transport command %d was refused by the session.", cmd);
             }
             return;
         }
@@ -12559,7 +11953,7 @@ void DismissTransientState() {
     g_state.device.active = false;
     g_state.bluetoothDevice.active = false;
     g_state.battery.active = false;
-    Wh_SetIntValue(L"ProgressPercent", -1);
+    App_SetIntValue(L"ProgressPercent", -1);
 }
 
 // ── Media source menu (right-click submenu and the dock's "+N" list) ─────────
@@ -12580,16 +11974,16 @@ void AdjustLyricsNudge(int deltaMs) {
     const Settings s = GetSettingsCopy();
     const int setting = bt ? s.lyricsOffsetBtMs : s.lyricsOffsetMs;
     // Clamp the nudge so setting + nudge stays in range; repeated presses never pile up invisibly.
-    const int nudge = ClampInt(Wh_GetIntValue(key, 0) + deltaMs,
+    const int nudge = ClampInt(App_GetIntValue(key, 0) + deltaMs,
                                -kLyricsOffsetLimitMs - setting, kLyricsOffsetLimitMs - setting);
-    Wh_SetIntValue(key, nudge);
+    App_SetIntValue(key, nudge);
     PublishLyricsOffsets(s.lyricsOffsetMs, s.lyricsOffsetBtMs);
     g_layoutDirty = true;
 }
 
 void ResetLyricsNudge() {
     const bool bt = g_defaultOutputIsBluetooth.load(std::memory_order_relaxed);
-    Wh_SetIntValue(bt ? L"LyricsNudgeBtMs" : L"LyricsNudgeMs", 0);
+    App_SetIntValue(bt ? L"LyricsNudgeBtMs" : L"LyricsNudgeMs", 0);
     const Settings s = GetSettingsCopy();
     PublishLyricsOffsets(s.lyricsOffsetMs, s.lyricsOffsetBtMs);
     g_layoutDirty = true;
@@ -12719,14 +12113,14 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
                     kShapeMenuIdBase + 3, L"Strip mode");
         AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(shapeMenu), L"Shape style");
     }
-    const int activeExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
-                          ? Wh_GetIntValue(L"ExpandOnHoverOverride", 0)
-                          : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
+    const int activeExpandOnHover = App_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
+                          ? App_GetIntValue(L"ExpandOnHoverOverride", 0)
+                          : (App_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
     AppendMenuW(menu, MF_STRING, 11, activeExpandOnHover ? L"Expand on Click" : L"Expand on Hover");
-    AppendMenuW(menu, MF_STRING | (Wh_GetIntValue(L"CollapsedLyrics", 0) ? MF_CHECKED : 0), 13,
+    AppendMenuW(menu, MF_STRING | (App_GetIntValue(L"CollapsedLyrics", 0) ? MF_CHECKED : 0), 13,
                 L"Show lyrics on collapsed island");
     AppendMenuW(menu,
-                MF_STRING | (Wh_GetIntValue(L"LyricsPinnedFirst", 0) ? MF_CHECKED : 0) |
+                MF_STRING | (App_GetIntValue(L"LyricsPinnedFirst", 0) ? MF_CHECKED : 0) |
                     (g_settings.lyrics ? 0 : (MF_GRAYED | MF_DISABLED)),
                 14, L"Pin lyrics as first tab");
     AppendMenuW(menu,
@@ -12789,7 +12183,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opacityMenu), L"Transparency");
     // Color theme presets. Built from kThemePalettes and nested in a submenu:
     // nine palettes listed flat would dominate the root menu.
-    const int activeTheme = Wh_GetIntValue(kThemeValueName, static_cast<int>(g_settings.themePreset));
+    const int activeTheme = App_GetIntValue(kThemeValueName, static_cast<int>(g_settings.themePreset));
     HMENU themeMenu = CreatePopupMenu();
     for (int i = 0; i < kCustomThemeIndex; ++i) {
         AppendMenuW(themeMenu, MF_STRING | (activeTheme == i ? MF_CHECKED : 0),
@@ -12800,7 +12194,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
                 kThemeMenuIdBase + static_cast<UINT>(kCustomThemeIndex), L"Custom Colors");
     AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(themeMenu), L"Theme");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, 9, L"Open Windhawk settings");
+    AppendMenuW(menu, MF_STRING, 9, L"Settings...");
 
     SetForegroundWindow(hwnd);
     DwmBackdrop::EnsureBehind(hwnd);
@@ -12815,7 +12209,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     // palette to kThemePalettes needs no change here.
     if (cmd >= kThemeMenuIdBase &&
         cmd <= kThemeMenuIdBase + static_cast<UINT>(kCustomThemeIndex)) {
-        Wh_SetIntValue(kThemeValueName, static_cast<int>(cmd - kThemeMenuIdBase));
+        App_SetIntValue(kThemeValueName, static_cast<int>(cmd - kThemeMenuIdBase));
         LoadSettings();
         return;
     }
@@ -12835,80 +12229,43 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
         case 2: {
             const bool nextVal = !g_pinnedExpanded.load();
             g_pinnedExpanded.store(nextVal);
-            Wh_SetIntValue(L"PinnedExpanded", nextVal ? 1 : 0);
+            App_SetIntValue(L"PinnedExpanded", nextVal ? 1 : 0);
             break;
         }
         case 3: {
             const bool nextVal = !g_gameOverlayPinned.load();
             g_gameOverlayPinned.store(nextVal);
-            Wh_SetIntValue(L"GameOverlayPinned", nextVal ? 1 : 0);
+            App_SetIntValue(L"GameOverlayPinned", nextVal ? 1 : 0);
             break;
         }
         case 4:
             g_pillOpacityOverride.store(100);
-            Wh_SetIntValue(L"PillOpacityOverride", 100);
+            App_SetIntValue(L"PillOpacityOverride", 100);
             LoadSettings();
             break;
         case 5:
             g_pillOpacityOverride.store(85);
-            Wh_SetIntValue(L"PillOpacityOverride", 85);
+            App_SetIntValue(L"PillOpacityOverride", 85);
             LoadSettings();
             break;
         case 6:
             g_pillOpacityOverride.store(70);
-            Wh_SetIntValue(L"PillOpacityOverride", 70);
+            App_SetIntValue(L"PillOpacityOverride", 70);
             LoadSettings();
             break;
         case 7:
             g_pillOpacityOverride.store(55);
-            Wh_SetIntValue(L"PillOpacityOverride", 55);
+            App_SetIntValue(L"PillOpacityOverride", 55);
             LoadSettings();
             break;
         case 8:
             g_pillOpacityOverride.store(-1);
-            Wh_SetIntValue(L"PillOpacityOverride", -1);
+            App_SetIntValue(L"PillOpacityOverride", -1);
             LoadSettings();
             break;
-        case 9: {
-            // Launch the Windhawk UI, resolved relative to our own module rather
-            // than by launching our own executable.
-            //
-            // Running the current process directly only worked because under
-            // Windhawk 1.x that *is* windhawk.exe. Windhawk 2.0 runs tool mods in
-            // a separate windhawk-mod.exe, so re-launching the current process
-            // would have spawned another mod host instead of opening settings.
-            // Taking the directory and appending windhawk.exe is correct on both,
-            // since the two executables live side by side.
-            wchar_t windhawkPath[MAX_PATH] = {};
-            const DWORD pathLen =
-                GetModuleFileNameW(nullptr, windhawkPath, ARRAYSIZE(windhawkPath));
-            if (pathLen == 0 || pathLen >= ARRAYSIZE(windhawkPath)) {
-                Wh_Log(L"Could not resolve the Windhawk directory (GetModuleFileNameW: %lu).",
-                       pathLen);
-                break;
-            }
-
-            wchar_t* lastSlash = wcsrchr(windhawkPath, L'\\');
-            if (!lastSlash) {
-                Wh_Log(L"Unexpected module path with no directory separator.");
-                break;
-            }
-            *(lastSlash + 1) = L'\0';  // keep the trailing slash
-
-            if (wcscat_s(windhawkPath, ARRAYSIZE(windhawkPath), L"windhawk.exe") != 0) {
-                Wh_Log(L"Windhawk directory path is too long to append the executable name.");
-                break;
-            }
-
-            HINSTANCE result = ShellExecuteW(nullptr, L"open",
-                                             windhawkPath,
-                                             nullptr,
-                                             nullptr, SW_SHOWNORMAL);
-            if (reinterpret_cast<INT_PTR>(result) <= 32) {
-                Wh_Log(L"Failed to open Windhawk settings (%s).", windhawkPath);
-            }
+        case 9:
+            IslandOpenSettings();  // standalone_main.cpp: opens the Settings window
             break;
-        }
         case kShapeMenuIdBase:
         case kShapeMenuIdBase + 1:
         case kShapeMenuIdBase + 2: {
@@ -12918,39 +12275,39 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
                 break;  // a bottom-anchored island can't be a top-edge notch
             }
             // Both overrides are written every time, so exactly one style is active.
-            Wh_SetIntValue(L"W11StyleOverride", wantW11 ? 1 : 0);
-            Wh_SetIntValue(L"NotchStyleOverride", wantNotch ? 1 : 0);
+            App_SetIntValue(L"W11StyleOverride", wantW11 ? 1 : 0);
+            App_SetIntValue(L"NotchStyleOverride", wantNotch ? 1 : 0);
             LoadSettings();
             g_layoutDirty = true;
             TriggerNudge();
             break;
         }
         case kShapeMenuIdBase + 3: {
-            const int stripSetting = Wh_GetIntSetting(L"Appearance.StripMode") != 0 ? 1 : 0;
-            Wh_SetIntValue(L"StripModeOverride", g_settings.stripMode ? 0 : 1);
-            Wh_SetIntValue(L"StripModeOverrideBase", stripSetting);
+            const int stripSetting = App_GetIntSetting(L"Appearance.StripMode") != 0 ? 1 : 0;
+            App_SetIntValue(L"StripModeOverride", g_settings.stripMode ? 0 : 1);
+            App_SetIntValue(L"StripModeOverrideBase", stripSetting);
             LoadSettings();
             g_layoutDirty = true;
             break;
         }
         case 11: {
-            const int activeExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
-                                  ? Wh_GetIntValue(L"ExpandOnHoverOverride", 0)
-                                  : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
-            Wh_SetIntValue(L"ExpandOnHoverOverride", activeExpandOnHover ? 0 : 1);
+            const int activeExpandOnHover = App_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
+                                  ? App_GetIntValue(L"ExpandOnHoverOverride", 0)
+                                  : (App_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
+            App_SetIntValue(L"ExpandOnHoverOverride", activeExpandOnHover ? 0 : 1);
             LoadSettings();
             g_layoutDirty = true;
             break;
         }
         case 13: {
-            Wh_SetIntValue(L"CollapsedLyrics", Wh_GetIntValue(L"CollapsedLyrics", 0) ? 0 : 1);
+            App_SetIntValue(L"CollapsedLyrics", App_GetIntValue(L"CollapsedLyrics", 0) ? 0 : 1);
             LoadSettings();
             g_layoutDirty = true;
             TriggerNudge();
             break;
         }
         case 14: {
-            Wh_SetIntValue(L"LyricsPinnedFirst", Wh_GetIntValue(L"LyricsPinnedFirst", 0) ? 0 : 1);
+            App_SetIntValue(L"LyricsPinnedFirst", App_GetIntValue(L"LyricsPinnedFirst", 0) ? 0 : 1);
             LoadSettings();
             g_idleTab = 0;  // back to the (new) first tab
             g_layoutDirty = true;
@@ -12958,9 +12315,9 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             break;
         }
         case 15: {
-            const int mediaTabLyricsSetting = Wh_GetIntSetting(L"Modules.MediaTabLyrics") != 0 ? 1 : 0;
-            Wh_SetIntValue(L"MediaTabLyricsOverride", GetSettingsCopy().mediaTabLyrics ? 0 : 1);
-            Wh_SetIntValue(L"MediaTabLyricsOverrideBase", mediaTabLyricsSetting);
+            const int mediaTabLyricsSetting = App_GetIntSetting(L"Modules.MediaTabLyrics") != 0 ? 1 : 0;
+            App_SetIntValue(L"MediaTabLyricsOverride", GetSettingsCopy().mediaTabLyrics ? 0 : 1);
+            App_SetIntValue(L"MediaTabLyricsOverrideBase", mediaTabLyricsSetting);
             LoadSettings();
             g_layoutDirty = true;
             TriggerNudge();
@@ -12987,7 +12344,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             // hotkey is the only way back. That's intentional; see readme.
             const bool nowHidden = !g_manuallyHidden.load();
             g_manuallyHidden = nowHidden;
-            Wh_SetIntValue(L"ManuallyHidden", nowHidden ? 1 : 0);
+            App_SetIntValue(L"ManuallyHidden", nowHidden ? 1 : 0);
             if (nowHidden) {
                 g_hotkeyUnhideUntil.store(0.0);
             }
@@ -14872,7 +14229,7 @@ class Renderer {
         mutedBrush_->SetOpacity(0.75f);
     }
 
-    // Fixes windhawk-mods#4352: wind direction was printed as compass
+    // Fixes upstream issue 4352: wind direction was printed as compass
     // initialisms (WSW, NE), which is meteorologist shorthand rather than
     // something glanceable. These are flow arrows, not bearing arrows -- a wind
     // *from* the north-east is drawn as an arrow pointing south-west, matching
@@ -16776,7 +16133,7 @@ class Renderer {
             // the two strings instead of at an arbitrary geometric centre. The old
             // version split the pill 50/50 at centerX and padded both ends by 6px,
             // which is what produced the dead air on short strings
-            // (windhawk-mods#5086).
+            // (upstream issue 5086).
             const IdleStripMetrics idleMetrics = MeasureIdleStrip(state, settings, now);
             IDWriteTextFormat* idleFmt =
                 idleTextFormat_ ? idleTextFormat_.Get() : smallTextFormat_.Get();
@@ -22647,7 +22004,7 @@ Activity ActivityForKind(IslandKind kind, const Settings& settings, const Shared
                 // Seed only. The real collapsed width is measured from the clock
                 // and weather strings by Renderer::MeasureIdleStrip and applied in
                 // the render loop -- this function has no DWrite access. A fixed
-                // width here was the whole bug behind windhawk-mods#5086: dead
+                // width here was the whole bug behind upstream issue 5086: dead
                 // air around a short "9:41", and clipping on "10:41:32 PM" once
                 // Text size reached 140.
                 activity.width = settings.weather ? 170.0f : 96.0f;
@@ -22984,7 +22341,7 @@ inline std::wstring GetCurrentUserSid() {
 
 bool ResolvePaths(std::wstring* dir, std::wstring* file) {
     wchar_t storagePath[MAX_PATH] = {};
-    if (!Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
+    if (!App_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) {
         return false;
     }
     const std::wstring userKey = GetCurrentUserSid();
@@ -23076,7 +22433,7 @@ void SaveFileTray() {
     }
 
     if (!LyricsCache::WriteFileAtomic(file, data)) {
-        Wh_Log(L"File Tray: could not save %s (error %lu).", file.c_str(), GetLastError());
+        App_Log(L"File Tray: could not save %s (error %lu).", file.c_str(), GetLastError());
     }
 }
 
@@ -23124,7 +22481,7 @@ void LoadFileTray() {
 
     static const char kHeader[] = "DIWFT 1\n";
     if (!readOk || data.compare(0, sizeof(kHeader) - 1, kHeader) != 0) {
-        Wh_Log(L"File Tray: saved list is unreadable; starting empty.");
+        App_Log(L"File Tray: saved list is unreadable; starting empty.");
         return;
     }
 
@@ -23194,7 +22551,7 @@ void LoadFileTray() {
     while (items.size() > static_cast<size_t>(maxItems)) {
         items.erase(items.begin());
     }
-    Wh_Log(L"File Tray: restored %zu item(s).", items.size());
+    App_Log(L"File Tray: restored %zu item(s).", items.size());
 }
 
 bool TrayModuleEnabled() {
@@ -23582,7 +22939,7 @@ bool ExtractVirtualFilePaths(IDataObject* data, std::vector<std::wstring>* out) 
     if (names.empty()) return false;
 
     wchar_t storagePath[MAX_PATH] = {};
-    if (!Wh_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) return false;
+    if (!App_GetModStoragePath(storagePath, ARRAYSIZE(storagePath))) return false;
     const std::wstring dir = std::wstring(storagePath) + L"\\filetray\\dropped";
     SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
 
@@ -23863,7 +23220,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 dropTarget.Attach(new TrayDropTarget());
                 const HRESULT dropHr = RegisterDragDrop(hwnd, dropTarget.Get());
                 if (FAILED(dropHr)) {
-                    Wh_Log(L"RegisterDragDrop failed (0x%08X).", static_cast<unsigned>(dropHr));
+                    App_Log(L"RegisterDragDrop failed (0x%08X).", static_cast<unsigned>(dropHr));
                 }
             }
             return 0;
@@ -24651,7 +24008,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_LBUTTONDBLCLK: {
             const bool nextVal = !g_pinnedExpanded.load();
             g_pinnedExpanded.store(nextVal);
-            Wh_SetIntValue(L"PinnedExpanded", nextVal ? 1 : 0);
+            App_SetIntValue(L"PinnedExpanded", nextVal ? 1 : 0);
             return 0;
         }
 
@@ -24773,7 +24130,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     g_layoutDirty = true;
                     if (g_fullscreenOverrideVisible.load()) {
                         g_manuallyHidden = false;
-                        Wh_SetIntValue(L"ManuallyHidden", 0);
+                        App_SetIntValue(L"ManuallyHidden", 0);
                         g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0 ? g_settings.autoHideIdleSeconds : 6.0));
                         ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                         PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
@@ -24786,7 +24143,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     if (isCurrentlyHidden) {
                         // User wants to reveal / unhide
                         g_manuallyHidden = false;
-                        Wh_SetIntValue(L"ManuallyHidden", 0);
+                        App_SetIntValue(L"ManuallyHidden", 0);
                         g_autoHiddenParked = false;
                         g_fullscreenOverrideVisible = true;
                         g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0 ? g_settings.autoHideIdleSeconds : 6.0));
@@ -24796,7 +24153,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     } else {
                         // User wants to manually hide
                         g_manuallyHidden = true;
-                        Wh_SetIntValue(L"ManuallyHidden", 1);
+                        App_SetIntValue(L"ManuallyHidden", 1);
                         g_hotkeyUnhideUntil.store(0.0);
                         g_fullscreenOverrideVisible = false;
                         g_layoutDirty = true;
@@ -24816,7 +24173,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     }
 
     if (msg == g_taskbarCreatedMessage && g_taskbarCreatedMessage != 0) {
-        Wh_Log(L"TaskbarCreated received; re-registering shell hook window.");
+        App_Log(L"TaskbarCreated received; re-registering shell hook window.");
         DeregisterShellHookWindow(hwnd);
         RegisterShellHookWindow(hwnd);
         return 0;
@@ -24842,7 +24199,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         nullptr, nullptr, wc.hInstance, nullptr);
 
     if (!hwnd) {
-        Wh_Log(L"Failed to create Dynamic Island overlay window.");
+        App_Log(L"Failed to create Dynamic Island overlay window.");
         if (SUCCEEDED(hrCo)) {
             CoUninitialize();
         }
@@ -24875,9 +24232,9 @@ DWORD WINAPI RenderThreadProc(void*) {
 
     if (g_settings.autoHideIdleSeconds == 0) {
         g_manuallyHidden = false;
-        Wh_SetIntValue(L"ManuallyHidden", 0);
+        App_SetIntValue(L"ManuallyHidden", 0);
     } else {
-        g_manuallyHidden = Wh_GetIntValue(L"ManuallyHidden", 0) != 0;
+        g_manuallyHidden = App_GetIntValue(L"ManuallyHidden", 0) != 0;
     }
     if (g_manuallyHidden.load()) {
         ShowWindow(hwnd, SW_HIDE);
@@ -25228,7 +24585,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             g_hoveredMediaButton = -1;
             needsRender = true;
         }
-        // Fixes windhawk-mods#4738: active playback used to count as a continuous
+        // Fixes upstream issue 4738: active playback used to count as a continuous
         // event, so the island stayed visible for as long as anything was playing
         // and kept resetting the auto-hide timer. Only the 5s window after a
         // *title* change is transient now, so the pill behaves like the clipboard
@@ -25362,7 +24719,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                 primary.height = MediaLayout::kExpandedHeight * g_settings.sizeScale;
             } else if (primary.width > 0.0f) {
                 // Collapsed: size the strip to the text it will actually render
-                // (windhawk-mods#5086). ActivityForKind's 96/170px was wrong both
+                // (upstream issue 5086). ActivityForKind's 96/170px was wrong both
                 // ways -- dead air around a short "9:41", and clipping on
                 // "10:41:32 PM" at larger Text size.
                 // The > 0 guard preserves ActivityForKind's fully-hidden case.
@@ -26015,7 +25372,7 @@ void StopThreads() {
 
 }  // namespace
 
-BOOL WhTool_ModInit() {
+BOOL AppModInit() {
     LoadSettings();
 
     if (!StartThreads()) {
@@ -26024,20 +25381,20 @@ BOOL WhTool_ModInit() {
     }
 
     g_layoutDirty = true;
-    Wh_Log(L"Dynamic Island for Windows initialized.");
+    App_Log(L"Dynamic Island for Windows initialized.");
     return TRUE;
 }
 
-void WhTool_ModSettingsChanged() {
+void AppModSettingsChanged() {
     LoadSettings();
 }
 
-void WhTool_ModUninit() {
+void AppModUninit() {
     if (g_hwnd) {
         PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
     }
     StopThreads();
-    Wh_Log(L"Dynamic Island for Windows unloaded.");
+    App_Log(L"Dynamic Island for Windows unloaded.");
 }
 
 // Called by the standalone tray icon's "Show / Hide Island" menu item. Mirrors
@@ -26051,7 +25408,7 @@ void IslandToggleVisibility() {
         g_layoutDirty = true;
         if (g_fullscreenOverrideVisible.load()) {
             g_manuallyHidden = false;
-            Wh_SetIntValue(L"ManuallyHidden", 0);
+            App_SetIntValue(L"ManuallyHidden", 0);
             g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0 ? g_settings.autoHideIdleSeconds : 6.0));
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
@@ -26063,7 +25420,7 @@ void IslandToggleVisibility() {
         }
         if (isCurrentlyHidden) {
             g_manuallyHidden = false;
-            Wh_SetIntValue(L"ManuallyHidden", 0);
+            App_SetIntValue(L"ManuallyHidden", 0);
             g_autoHiddenParked = false;
             g_fullscreenOverrideVisible = true;
             g_hotkeyUnhideUntil.store(NowSeconds() + (g_settings.autoHideIdleSeconds > 0 ? g_settings.autoHideIdleSeconds : 6.0));
@@ -26072,7 +25429,7 @@ void IslandToggleVisibility() {
             PostMessageW(hwnd, WM_APP_NEW_EVENT, 0, 0);
         } else {
             g_manuallyHidden = true;
-            Wh_SetIntValue(L"ManuallyHidden", 1);
+            App_SetIntValue(L"ManuallyHidden", 1);
             g_hotkeyUnhideUntil.store(0.0);
             g_fullscreenOverrideVisible = false;
             g_layoutDirty = true;

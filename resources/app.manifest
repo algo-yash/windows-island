@@ -15,8 +15,8 @@
     </application>
   </compatibility>
   <!-- The island computes its own size from GetDpiForMonitor and handles
-       WM_DPICHANGED, exactly as it did inside windhawk.exe. Without this the
-       standalone exe is DPI-unaware and Windows bitmap-stretches it (blurry). -->
+       WM_DPICHANGED, Without this the
+       exe is DPI-unaware and Windows bitmap-stretches it (blurry). -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>

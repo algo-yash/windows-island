@@ -1,8 +1,8 @@
 // settings_dialog.cpp — native settings UI for the standalone build.
 //
 // A data-driven tabbed dialog that edits the same settings.ini the mod reads
-// through the wh_shim. On OK/Apply it writes every value back and reloads the
-// mod settings live (via WhTool_ModSettingsChanged -> LoadSettings).
+// through the app_shim. On OK/Apply it writes every value back and reloads the
+// mod settings live (via AppModSettingsChanged -> LoadSettings).
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
@@ -23,10 +23,10 @@
 #include "Diagnostics/Logger.h"
 #include "StartupManager.h"
 #include "version.h"
-#include "wh_shim.h"
+#include "app_shim.h"
 
 // Defined in island.cpp (global scope).
-extern void WhTool_ModSettingsChanged();
+extern void AppModSettingsChanged();
 // Defined in standalone_main.cpp.
 void IslandSetLiveActivitiesEnabled(bool enabled);
 // Defined in version_check.cpp.
@@ -323,15 +323,15 @@ void LoadWidgetsState() {
     g_widgetsTab.order.clear();
     g_widgetsTab.customs.clear();
     {
-        const wchar_t* v = Wh_GetStringSetting(L"Widgets.Order");
+        const wchar_t* v = App_GetStringSetting(L"Widgets.Order");
         std::wstring raw = v ? v : L"calendar,weather,hardware,filetray";
-        Wh_FreeStringSetting(v);
+        App_FreeStringSetting(v);
         g_widgetsTab.order = SplitWidgets(raw, L',');
     }
     {
-        const wchar_t* v = Wh_GetStringSetting(L"Widgets.Custom");
+        const wchar_t* v = App_GetStringSetting(L"Widgets.Custom");
         std::wstring raw = v ? v : L"";
-        Wh_FreeStringSetting(v);
+        App_FreeStringSetting(v);
         for (const auto& item : SplitWidgets(raw, L';')) {
             auto f = SplitWidgets(item, L'|');
             if (f.size() == 3) g_widgetsTab.customs.push_back(f);
@@ -350,8 +350,8 @@ void SaveWidgetsState() {
         if (i) customs += L';';
         customs += g_widgetsTab.customs[i][0] + L"|" + g_widgetsTab.customs[i][1] + L"|" + g_widgetsTab.customs[i][2];
     }
-    Wh_SetStringSetting(L"Widgets.Order", order.c_str());
-    Wh_SetStringSetting(L"Widgets.Custom", customs.c_str());
+    App_SetStringSetting(L"Widgets.Order", order.c_str());
+    App_SetStringSetting(L"Widgets.Custom", customs.c_str());
 }
 
 // Handles the Widgets tab's buttons (Up/Down/Add Text/Add Shortcut/Edit/Remove).
@@ -518,9 +518,9 @@ HWND MakeButton(HWND parent, const wchar_t* text, UINT id, int x, int y, int w, 
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 std::wstring GetSetting(const SettingDef& d) {
-    const wchar_t* v = Wh_GetStringSetting(d.key);
+    const wchar_t* v = App_GetStringSetting(d.key);
     std::wstring out = v ? v : L"";
-    Wh_FreeStringSetting(v);
+    App_FreeStringSetting(v);
     if (out.empty() && d.def) out = d.def;
     return out;
 }
@@ -627,9 +627,9 @@ void BuildSystemTab() {
     g_systemTab.delayValues.clear();
     AddChoices(g_systemTab.delay, DELAY_OPTS, g_systemTab.delayValues);
     {
-        const wchar_t* v = Wh_GetStringSetting(L"General.StartupDelaySeconds");
+        const wchar_t* v = App_GetStringSetting(L"General.StartupDelaySeconds");
         SelectChoice(g_systemTab.delay, g_systemTab.delayValues, v ? v : L"0");
-        Wh_FreeStringSetting(v);
+        App_FreeStringSetting(v);
     }
 
     MakeLabel(c, L"Settings backup", kMarginX, 164, 200, 18);
@@ -647,7 +647,7 @@ void BuildSystemTab() {
     MakeLabel(c, L"Updates", kMarginX, uy, 200, 18);
     g_systemTab.autoUpdate = MakeButton(c, L"Check for updates automatically (once a day)", 0, kMarginX + 8, uy + 20,
                                         viewW - 2 * kMarginX - 8, 22, BS_AUTOCHECKBOX);
-    SendMessageW(g_systemTab.autoUpdate, BM_SETCHECK, Wh_GetIntSetting(L"Updates.AutoCheck") ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g_systemTab.autoUpdate, BM_SETCHECK, App_GetIntSetting(L"Updates.AutoCheck") ? BST_CHECKED : BST_UNCHECKED, 0);
     MakeLabel(c, L"Update channel", kMarginX + 8, uy + 54, 180, 20);
     g_systemTab.channel = CreateWindowExW(0, L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST,
                                           kMarginX + 200, uy + 50, 340, 200, c, nullptr, nullptr, nullptr);
@@ -655,9 +655,9 @@ void BuildSystemTab() {
     g_systemTab.channelValues.clear();
     AddChoices(g_systemTab.channel, CHANNEL_OPTS, g_systemTab.channelValues);
     {
-        const wchar_t* v = Wh_GetStringSetting(L"Updates.Channel");
+        const wchar_t* v = App_GetStringSetting(L"Updates.Channel");
         SelectChoice(g_systemTab.channel, g_systemTab.channelValues, (v && *v) ? v : L"" DI_RELEASE_CHANNEL);
-        Wh_FreeStringSetting(v);
+        App_FreeStringSetting(v);
     }
     MakeButton(c, L"Check for updates now", kIdCheckUpdates, kMarginX + 8, uy + 84, 170, 26);
     g_systemTab.updateStatus = MakeLabel(c, L"", kMarginX + 190, uy + 82, viewW - 2 * kMarginX - 190, 34);
@@ -676,13 +676,13 @@ void BuildSystemTab() {
     AddChoices(g_systemTab.logLevel, L"error|Errors only;warn|Warnings;info|Normal (recommended);debug|Detailed",
                g_systemTab.logLevelValues);
     {
-        const wchar_t* v = Wh_GetStringSetting(L"Diagnostics.LogLevel");
+        const wchar_t* v = App_GetStringSetting(L"Diagnostics.LogLevel");
         SelectChoice(g_systemTab.logLevel, g_systemTab.logLevelValues, (v && *v) ? v : L"info");
-        Wh_FreeStringSetting(v);
+        App_FreeStringSetting(v);
     }
     g_systemTab.crashDumps = MakeButton(c, L"Save a crash report on this PC if Dynamic Island crashes", 0, kMarginX + 8,
                                         dy + 54, viewW - 2 * kMarginX - 8, 22, BS_AUTOCHECKBOX);
-    SendMessageW(g_systemTab.crashDumps, BM_SETCHECK, Wh_GetIntSetting(L"Diagnostics.CrashDumps") ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g_systemTab.crashDumps, BM_SETCHECK, App_GetIntSetting(L"Diagnostics.CrashDumps") ? BST_CHECKED : BST_UNCHECKED, 0);
     MakeButton(c, L"Check app health", kIdHealth, kMarginX + 8, dy + 84, bw, bh);
     MakeButton(c, L"Export diagnostics...", kIdExportDiagnostics, kMarginX + 8 + (bw + 6), dy + 84, bw, bh);
     MakeButton(c, L"Open logs folder", kIdOpenLogs, kMarginX + 8 + 2 * (bw + 6), dy + 84, bw, bh);
@@ -693,7 +693,7 @@ void BuildSystemTab() {
     MakeLabel(c, L"Integrations", kMarginX, iy, 200, 18);
     g_systemTab.liveActivities = MakeButton(c, L"Let apps on this PC show activities on the island (Live Activities API)", 0,
                                             kMarginX + 8, iy + 20, viewW - 2 * kMarginX - 8, 22, BS_AUTOCHECKBOX);
-    SendMessageW(g_systemTab.liveActivities, BM_SETCHECK, Wh_GetIntSetting(L"LiveActivities.Enabled") ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g_systemTab.liveActivities, BM_SETCHECK, App_GetIntSetting(L"LiveActivities.Enabled") ? BST_CHECKED : BST_UNCHECKED, 0);
     MakeLabel(c, L"Local only: a named pipe that only your Windows account can open. See docs\\LIVE_ACTIVITIES.md.",
               kMarginX + 26, iy + 44, viewW - 2 * kMarginX - 26, 20);
 
@@ -820,33 +820,33 @@ void ApplySettings() {
                     val = buf;
                 }
             }
-            Wh_SetStringSetting(d.key, val.c_str());
+            App_SetStringSetting(d.key, val.c_str());
         }
     }
     SaveWidgetsState();
     if (g_systemTab.delay) {
-        Wh_SetStringSetting(L"General.StartupDelaySeconds", GetChoice(g_systemTab.delay, g_systemTab.delayValues).c_str());
+        App_SetStringSetting(L"General.StartupDelaySeconds", GetChoice(g_systemTab.delay, g_systemTab.delayValues).c_str());
     }
     if (g_systemTab.autoUpdate && UpdateUi::IsConfigured()) {
-        Wh_SetStringSetting(L"Updates.AutoCheck",
+        App_SetStringSetting(L"Updates.AutoCheck",
                             SendMessageW(g_systemTab.autoUpdate, BM_GETCHECK, 0, 0) == BST_CHECKED ? L"true" : L"false");
-        Wh_SetStringSetting(L"Updates.Channel", GetChoice(g_systemTab.channel, g_systemTab.channelValues).c_str());
+        App_SetStringSetting(L"Updates.Channel", GetChoice(g_systemTab.channel, g_systemTab.channelValues).c_str());
     }
     if (g_systemTab.logLevel) {
         const std::wstring level = GetChoice(g_systemTab.logLevel, g_systemTab.logLevelValues);
         const bool dumps = SendMessageW(g_systemTab.crashDumps, BM_GETCHECK, 0, 0) == BST_CHECKED;
-        Wh_SetStringSetting(L"Diagnostics.LogLevel", level.c_str());
-        Wh_SetStringSetting(L"Diagnostics.CrashDumps", dumps ? L"true" : L"false");
+        App_SetStringSetting(L"Diagnostics.LogLevel", level.c_str());
+        App_SetStringSetting(L"Diagnostics.CrashDumps", dumps ? L"true" : L"false");
         Log::SetLevel(Log::ParseLevel(level.c_str()));
         CrashHandler::SetWriteDumps(dumps);
     }
     if (g_systemTab.liveActivities) {
         const bool live = SendMessageW(g_systemTab.liveActivities, BM_GETCHECK, 0, 0) == BST_CHECKED;
-        Wh_SetStringSetting(L"LiveActivities.Enabled", live ? L"true" : L"false");
+        App_SetStringSetting(L"LiveActivities.Enabled", live ? L"true" : L"false");
         IslandSetLiveActivitiesEnabled(live);
     }
-    Wh_SaveSettings();
-    WhTool_ModSettingsChanged();
+    App_SaveSettings();
+    AppModSettingsChanged();
 
     // Startup lives in the registry, not settings.ini: apply only on a change.
     if (g_systemTab.startup) {
@@ -931,7 +931,7 @@ void DoImport(HWND owner) {
     if (MessageBoxW(owner, msg.c_str(), L"Import settings", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
     SettingsBackup::Result r = SettingsBackup::Import(path);
     if (r.ok) {
-        WhTool_ModSettingsChanged();
+        AppModSettingsChanged();
         ReloadAllTabs();
     }
     MessageBoxW(owner, r.message.c_str(), L"Import settings", MB_OK | (r.ok ? MB_ICONINFORMATION : MB_ICONERROR));
@@ -970,7 +970,7 @@ void DoRestoreDefaults(HWND owner) {
     }
     SettingsBackup::Result r = SettingsBackup::RestoreDefaults();
     if (r.ok) {
-        WhTool_ModSettingsChanged();
+        AppModSettingsChanged();
         ReloadAllTabs();
     }
     MessageBoxW(owner, r.message.c_str(), L"Restore defaults", MB_OK | (r.ok ? MB_ICONINFORMATION : MB_ICONERROR));

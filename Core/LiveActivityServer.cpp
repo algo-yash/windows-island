@@ -8,7 +8,7 @@
 #include <thread>
 #include <vector>
 
-#include "../wh_shim.h"
+#include "../app_shim.h"
 #include "LiveActivityProtocol.h"
 
 #pragma comment(lib, "advapi32.lib")
@@ -76,7 +76,7 @@ void Serve(Activities::ActivityManager* engine, std::function<void()> onChange) 
     SECURITY_ATTRIBUTES sa{};
     PSECURITY_DESCRIPTOR sd = nullptr;
     if (!MakeSecurity(&sa, &sd)) {
-        Wh_Log(L"Live Activities: could not build the pipe security descriptor (error %lu); not started.", GetLastError());
+        App_Log(L"Live Activities: could not build the pipe security descriptor (error %lu); not started.", GetLastError());
         g_running = false;
         return;
     }
@@ -86,11 +86,11 @@ void Serve(Activities::ActivityManager* engine, std::function<void()> onChange) 
                                    (DWORD)LiveActivities::kMaxMessageBytes, (DWORD)LiveActivities::kMaxMessageBytes, 0, &sa);
     LocalFree(sd);
     if (pipe == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"Live Activities: could not create the pipe (error %lu); not started.", GetLastError());
+        App_Log(L"Live Activities: could not create the pipe (error %lu); not started.", GetLastError());
         g_running = false;
         return;
     }
-    Wh_Log(L"Live Activities: listening on the local pipe.");
+    App_Log(L"Live Activities: listening on the local pipe.");
     OVERLAPPED ov{};
     ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
@@ -121,7 +121,7 @@ void Serve(Activities::ActivityManager* engine, std::function<void()> onChange) 
         }
         ULONG clientPid = 0;
         GetNamedPipeClientProcessId(pipe, &clientPid);
-        Wh_Log(L"Live Activities: client connected (pid %lu).", clientPid);
+        App_Log(L"Live Activities: client connected (pid %lu).", clientPid);
 
         // Rate limit: 20 requests per rolling second.
         double windowStart = NowSeconds();

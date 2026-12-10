@@ -25,7 +25,7 @@
 #include "../semver.h"
 #include "../file_util.h"
 #include "../version.h"
-#include "../wh_shim.h"
+#include "../app_shim.h"
 #include "../zip_store.h"
 
 namespace {
@@ -46,9 +46,9 @@ std::wstring g_tempRoot;
 std::wstring ConfigDir() { return Shim_ConfigDir(); }
 
 std::wstring Setting(const wchar_t* key) {
-    const wchar_t* v = Wh_GetStringSetting(key);
+    const wchar_t* v = App_GetStringSetting(key);
     std::wstring s = v ? v : L"<unset>";
-    Wh_FreeStringSetting(v);
+    App_FreeStringSetting(v);
     return s;
 }
 
@@ -177,10 +177,10 @@ void TestValidateSettings() {
 
 void TestExportImportRestore() {
     printf("backup: export / import / restore defaults\n");
-    Wh_SetStringSetting(L"Appearance.Position", L"bottom-left");
-    Wh_SetStringSetting(L"Future.Unknown", L"keep-me");
-    Wh_SaveSettings();
-    Wh_SetIntValue(L"ManuallyHidden", 1);
+    App_SetStringSetting(L"Appearance.Position", L"bottom-left");
+    App_SetStringSetting(L"Future.Unknown", L"keep-me");
+    App_SaveSettings();
+    App_SetIntValue(L"ManuallyHidden", 1);
 
     // File Tray list, opted in.
     const std::wstring trayDir = ConfigDir() + L"filetray\\user1\\";
@@ -197,10 +197,10 @@ void TestExportImportRestore() {
     CHECK(p.appVersion == DI_VERSION_WSTRING);
 
     // Change everything, then import.
-    Wh_SetStringSetting(L"Appearance.Position", L"top-right");
-    Wh_SetStringSetting(L"Future.Unknown", L"changed");
-    Wh_SaveSettings();
-    Wh_SetIntValue(L"ManuallyHidden", 0);
+    App_SetStringSetting(L"Appearance.Position", L"top-right");
+    App_SetStringSetting(L"Future.Unknown", L"changed");
+    App_SaveSettings();
+    App_SetIntValue(L"ManuallyHidden", 0);
     DeleteFileW((trayDir + L"items.dat").c_str());
 
     SettingsBackup::Result im = SettingsBackup::Import(zip);
@@ -208,7 +208,7 @@ void TestExportImportRestore() {
     CHECK(!im.backupPath.empty() && FileUtil::Exists(im.backupPath));
     CHECK(Setting(L"Appearance.Position") == L"bottom-left");
     CHECK(Setting(L"Future.Unknown") == L"keep-me");  // unknown keys preserved
-    CHECK(Wh_GetIntValue(L"ManuallyHidden", -1) == 1);
+    CHECK(App_GetIntValue(L"ManuallyHidden", -1) == 1);
     std::string tray;
     CHECK(FileUtil::ReadAll(trayDir + L"items.dat", &tray, 1024) && tray == "C:\\file.txt\n");
     // The safety backup holds the pre-import state.
@@ -219,13 +219,13 @@ void TestExportImportRestore() {
     SettingsBackup::Result rd = SettingsBackup::RestoreDefaults();
     CHECK(rd.ok && FileUtil::Exists(rd.backupPath));
     CHECK(Setting(L"Appearance.Position") == L"<unset>");
-    CHECK(Wh_GetIntSetting(L"Themes.PillOpacity") == 96);  // built-in default again
-    CHECK(Wh_GetIntValue(L"ManuallyHidden", -1) == -1);
+    CHECK(App_GetIntSetting(L"Themes.PillOpacity") == 96);  // built-in default again
+    CHECK(App_GetIntValue(L"ManuallyHidden", -1) == -1);
     CHECK(FileUtil::Exists(trayDir + L"items.dat"));       // File Tray untouched
 
     // Settings survive a "restart": a fresh read of settings.ini.
-    Wh_SetStringSetting(L"Themes.ThemePreset", L"nord");
-    Wh_SaveSettings();
+    App_SetStringSetting(L"Themes.ThemePreset", L"nord");
+    App_SaveSettings();
     std::string ini;
     CHECK(FileUtil::ReadAll(ConfigDir() + L"settings.ini", &ini, 1 << 20));
     CHECK(ini.find("Themes.ThemePreset=nord") != std::string::npos);
@@ -258,8 +258,8 @@ void TestInspectRejects() {
     CHECK(!SettingsBackup::Inspect(badRuntime).valid);
 
     // A rejected import changes nothing.
-    Wh_SetStringSetting(L"Appearance.Position", L"top-center");
-    Wh_SaveSettings();
+    App_SetStringSetting(L"Appearance.Position", L"top-center");
+    App_SaveSettings();
     CHECK(!SettingsBackup::Import(newer).ok);
     CHECK(Setting(L"Appearance.Position") == L"top-center");
 }
@@ -1032,7 +1032,7 @@ void TestLiveServer() {
 void TestLoggerAndExport() {
     printf("diagnostics: logger, rotation, redaction, export\n");
     const std::wstring logDir = ConfigDir() + L"Logs\\";
-    Log::Init(logDir);  // the shim already did this on its first Wh_Log; idempotent
+    Log::Init(logDir);  // the shim already did this on its first App_Log; idempotent
     CHECK(Log::Directory() == logDir);
 
     wchar_t profile[MAX_PATH] = {};
@@ -1043,7 +1043,7 @@ void TestLoggerAndExport() {
     Log::SetLevel(Log::Level::Warn);
     Log::Write(Log::Level::Info, L"hidden-info-line");
     Log::Write(Log::Level::Warn, L"visible-warn-line\nwith newline");
-    Wh_Log(L"Shim: something failed (error 5)");  // routed through the shim as WARN
+    App_Log(L"Shim: something failed (error 5)");  // routed through the shim as WARN
     Log::SetLevel(Log::Level::Info);
     Log::Flush();
     std::string text;
@@ -1064,8 +1064,8 @@ void TestLoggerAndExport() {
     CHECK(report.find(L"Windows: ") != std::wstring::npos && report.find(L"monitor:") != std::wstring::npos);
     CHECK(report.find(L"Settings: valid") != std::wstring::npos);
 
-    Wh_SetStringSetting(L"Modules.WeatherCity", L"SecretTown");
-    Wh_SaveSettings();
+    App_SetStringSetting(L"Modules.WeatherCity", L"SecretTown");
+    App_SaveSettings();
     const std::wstring zip = g_tempRoot + L"\\diag.zip";
     std::wstring msg;
     CHECK(DiagnosticsExport::Export(zip, {}, &msg));

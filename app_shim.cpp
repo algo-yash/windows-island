@@ -1,5 +1,5 @@
-// wh_shim.cpp — Windhawk API compatibility shim for the standalone build.
-#include "wh_shim.h"
+// app_shim.cpp — settings, storage and logging for the app.
+#include "app_shim.h"
 
 #include <windows.h>
 
@@ -143,8 +143,7 @@ void SaveRuntimeLocked() {
     }
 }
 
-// Windhawk resolves an unset setting to its YAML default; here those defaults
-// are baked in so the standalone build behaves identically out of the box.
+// Defaults for settings that have never been set.
 // Only non-zero defaults are listed (0 is the natural fallback).
 int DefaultIntSetting(const wchar_t* name) {
     static const std::unordered_map<std::wstring, int> defaults = {
@@ -201,7 +200,7 @@ int DefaultIntSetting(const wchar_t* name) {
 
 }  // namespace
 
-const wchar_t* Wh_GetStringSetting(const wchar_t* name) {
+const wchar_t* App_GetStringSetting(const wchar_t* name) {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     auto& map = SettingsMap();
     auto it = map.find(name);
@@ -212,11 +211,11 @@ const wchar_t* Wh_GetStringSetting(const wchar_t* name) {
     return out;
 }
 
-void Wh_FreeStringSetting(const wchar_t* str) {
+void App_FreeStringSetting(const wchar_t* str) {
     delete[] str;
 }
 
-int Wh_GetIntSetting(const wchar_t* name) {
+int App_GetIntSetting(const wchar_t* name) {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     auto& map = SettingsMap();
     auto it = map.find(name);
@@ -226,12 +225,12 @@ int Wh_GetIntSetting(const wchar_t* name) {
     return (int)wcstol(it->second.c_str(), nullptr, 10);
 }
 
-void Wh_SetStringSetting(const wchar_t* name, const wchar_t* value) {
+void App_SetStringSetting(const wchar_t* name, const wchar_t* value) {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     SettingsMap()[name] = value ? value : L"";
 }
 
-void Wh_SaveSettings() {
+void App_SaveSettings() {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     InitConfigDir();
     std::wstring err;
@@ -240,20 +239,20 @@ void Wh_SaveSettings() {
     }
 }
 
-int Wh_GetIntValue(const wchar_t* name, int defaultValue) {
+int App_GetIntValue(const wchar_t* name, int defaultValue) {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     auto& map = RuntimeMap();
     auto it = map.find(name);
     return it == map.end() ? defaultValue : it->second;
 }
 
-void Wh_SetIntValue(const wchar_t* name, int value) {
+void App_SetIntValue(const wchar_t* name, int value) {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     RuntimeMap()[name] = value;
     SaveRuntimeLocked();
 }
 
-bool Wh_GetModStoragePath(wchar_t* path, size_t pathSize) {
+bool App_GetModStoragePath(wchar_t* path, size_t pathSize) {
     std::lock_guard<std::mutex> lock(g_shimMutex);
     InitConfigDir();
     if (pathSize < g_configDir.size() + 1) return false;
@@ -261,9 +260,8 @@ bool Wh_GetModStoragePath(wchar_t* path, size_t pathSize) {
     return true;
 }
 
-// Routed to the rotating structured log (Diagnostics/Logger). The Windhawk API
-// has no levels, so failures are recognised by wording and logged as WARN.
-void Wh_Log(const wchar_t* format, ...) {
+// Routed to the rotating structured log (Diagnostics/Logger). App_Log has no levels, so failures are recognised by wording and logged as WARN.
+void App_Log(const wchar_t* format, ...) {
     wchar_t buf[2048];
     va_list args;
     va_start(args, format);

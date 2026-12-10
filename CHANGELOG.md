@@ -9,7 +9,7 @@ All notable changes, enhancements, and bug fixes for **Dynamic Island for Window
 - Installer: *Start Dynamic Island when I sign in* is ticked by default. It also clears a stale "disabled" flag left in Task Manager, so the entry really runs at sign-in. Running a newer installer yourself shows and lets you change your current choice; automatic updates never change it.
 
 ### New
-- Standalone Windows app (no Windhawk needed) with tray icon, single instance, `--settings` / `--quit` / `--autostart` switches.
+- Standalone Windows app with tray icon, single instance, `--settings` / `--quit` / `--autostart` switches.
 - Per-user installer (Inno Setup): no admin rights, upgrade in place, settings always kept, uninstall asks before deleting data.
 - Start with Windows (respects Task Manager's on/off choice), optional startup delay.
 - Secure automatic updates from GitHub Releases: stable/beta channels, resumable downloads, SHA-256 and signature checks, Remind me later / Skip this version.
@@ -77,9 +77,8 @@ Calendar now properly follows Windows display language and regional settings. Mo
 ### ✅ Resolved Issues
 
 Every reported issue addressed in this release, and where to find the change.
-Issue numbers without a prefix are on this repository; `ramensoftware#NNNN`
-refers to the [windhawk-mods](https://github.com/ramensoftware/windhawk-mods)
-tracker the published mod is submitted through.
+Issue numbers without a prefix are on this repository; `upstream#NNNN` refers to
+the upstream tracker.
 
 | Issue | Reported | Addressed by |
 | --- | --- | --- |
@@ -112,12 +111,12 @@ tracker the published mod is submitted through.
 | [#33](../../issues/33) | Border-merged mode, Bluetooth view, file tray | File Tray, Border-Merged Mode, Bluetooth View |
 | [#31](../../issues/31) | PowerToys bar z-order conflict | Position & Z-Order |
 | [#25](../../issues/25) | More game mode options | Game Overlay Options, Game Overlay Rebuilt |
-| ramensoftware#4352 | Caps Lock toggle, wind arrows | Caps Lock Toggle & Wind Direction Arrows |
-| ramensoftware#4738 | Media pins the island open | Auto-Hide Island Across All States |
-| ramensoftware#5086 | Island wastes space, date formatting | Collapsed strip sized to content, Typography & Clock Control |
+| upstream#4352 | Caps Lock toggle, wind arrows | Caps Lock Toggle & Wind Direction Arrows |
+| upstream#4738 | Media pins the island open | Auto-Hide Island Across All States |
+| upstream#5086 | Island wastes space, date formatting | Collapsed strip sized to content, Typography & Clock Control |
 
 **Still open, deliberately.** [#27](../../issues/27) asks for local speech-to-text;
-that needs a bundled ASR model, which is not something a Windhawk mod can
+that needs a bundled ASR model, which is not something this app can
 reasonably ship. [#20](../../issues/20) asks for Fahrenheit, which the
 **Weather in Fahrenheit** setting already does — it switches the temperature,
 wind speed and feels-like values together.
@@ -244,12 +243,12 @@ The island is no longer a flat coloured shape. It is now built as a layered mate
 * **Touch-Friendly Navigation:** For users on Surface Pro or other Windows tablets without a mouse wheel, the dynamic island is now fully touch-friendly! You can now physically swipe left or right on the island to effortlessly cycle between background apps (like swiping between Weather, the Clock, and active Media controls) just like on a smartphone.
 
 
-#### ⌨️ Caps Lock Toggle & Wind Direction Arrows (User Feedback / Feature Request ramensoftware#4352)
+#### ⌨️ Caps Lock Toggle & Wind Direction Arrows (User Feedback / Feature Request upstream#4352)
 * **Caps Lock Indicator Toggle:** Added a `Caps Lock module` toggle under the mod's Modules settings, allowing users to disable the Caps Lock / Num Lock island indicator completely if they find it distracting.
 * **Wind Direction Arrows:** The weather dashboard now translates wind direction abbreviations (e.g., N, WSW, NE) into clear Unicode arrows (e.g., ↓, ↗, ↙) reflecting the actual meteorological wind flow direction for a cleaner visual layout.
 
 
-#### ⏭️ Media Progress Bar Seeking & Consistent Album Art App Launching (User Feedback / Feature Request ramensoftware#4738)
+#### ⏭️ Media Progress Bar Seeking & Consistent Album Art App Launching (User Feedback / Feature Request upstream#4738)
 * **Problem / Request:** Users suggested allowing clicks on the media progress bar to seek playback position (`TryChangePlaybackPositionAsync`), and noted that clicking anywhere on the media module (e.g. title text or background) opened the underlying media application, which was inconsistent and prone to accidental app launches.
 * **Fix & Features Added:**
   * **Interactive Scrubber Seeking:** Clicking anywhere along the horizontal media progress bar in expanded media mode now instantly computes the track fraction and sends `session.TryChangePlaybackPositionAsync(targetTicks)` to the active WinRT media session. The local position state updates immediately (`positionTicks = targetTicks`) so the progress bar scrubber visually jumps right to the clicked location without delay.
@@ -269,8 +268,8 @@ The island is no longer a flat coloured shape. It is now built as a layered mate
 #### 🔔 Notification Listener & Shell Hook Resiliency Across PC Reboots (User Feedback / Bug Report #40)
 * **Problem / Request:** Users reported that notifications (like WhatsApp) stopped working after restarting their PC unless they disabled and re-enabled the mod or removed/re-added `explorer.exe` to the process inclusion list on every reboot.
 * **Fix & Features Added:**
-  * **WinRT UWP Notification Listener Retry Loop:** When the mod initializes early during system boot (`windhawk.exe` service start), the UWP/WinRT notification platform (`wpnservice` / `UserNotificationListener`) is often not ready yet or access has not yet settled for the interactive user session. Previously, if `RequestAccessAsync()` returned denied or threw an exception right on startup, the notification listener thread permanently exited (`return 0;`). Implemented a resilient outer connection loop that retries connection (`WaitForSingleObject(g_stopEvent, 3000)`) instead of terminating, ensuring the WinRT listener connects automatically as soon as the user logs in and the notification subsystem comes online.
-  * **Shell Hook Recovery on Explorer Start (`TaskbarCreated`):** Classic Shell Hook notifications (`CaptureShellNotification`) become disconnected whenever `explorer.exe` starts up after `windhawk.exe` during boot or when Windows Explorer restarts. Added listening and registration for the `TaskbarCreated` system message (`RegisterWindowMessageW(L"TaskbarCreated")`), so the overlay window automatically re-registers its shell hook (`RegisterShellHookWindow`) whenever the taskbar/shell initializes.
+  * **WinRT UWP Notification Listener Retry Loop:** When the mod initializes early during system boot, the UWP/WinRT notification platform (`wpnservice` / `UserNotificationListener`) is often not ready yet or access has not yet settled for the interactive user session. Previously, if `RequestAccessAsync()` returned denied or threw an exception right on startup, the notification listener thread permanently exited (`return 0;`). Implemented a resilient outer connection loop that retries connection (`WaitForSingleObject(g_stopEvent, 3000)`) instead of terminating, ensuring the WinRT listener connects automatically as soon as the user logs in and the notification subsystem comes online.
+  * **Shell Hook Recovery on Explorer Start (`TaskbarCreated`):** Classic Shell Hook notifications (`CaptureShellNotification`) become disconnected whenever `explorer.exe` starts up after the island during boot or when Windows Explorer restarts. Added listening and registration for the `TaskbarCreated` system message (`RegisterWindowMessageW(L"TaskbarCreated")`), so the overlay window automatically re-registers its shell hook (`RegisterShellHookWindow`) whenever the taskbar/shell initializes.
   * **UIPI Message Filtering (`ChangeWindowMessageFilterEx`):** Added explicit `ChangeWindowMessageFilterEx` (`MSGFLT_ALLOW`) rules for `SHELLHOOK`, `TaskbarCreated`, `WM_COPYDATA`, and `WM_COPYGLOBALDATA` when running under elevated or admin integrity levels, bypassing Windows User Interface Privilege Isolation (UIPI) so notifications broadcast from `explorer.exe` and `sihost.exe` reliably reach the overlay across all boot scenarios.
 
 #### 🟠 / 🟢 Privacy Indicator Customization & Toggles (User Feedback / Feature Request #34, #36)
@@ -287,7 +286,7 @@ The island is no longer a flat coloured shape. It is now built as a layered mate
   * **Universal Auto-Hide Support:** Updated `AutoHideIdleSeconds` to apply across all ongoing states (`Idle`, `Media`, and `Progress`).
   * **Intelligent Transient & Interaction Protection:** When a new event occurs (such as a song track change, clipboard copy, notification, volume adjustment, mouse hover, or pinned state), the island unhides immediately to show the update and stays awake.
   * **Smooth Auto-Hiding:** Once `AutoHideIdleSeconds` of inactivity elapse without further interaction or track changes, any active state smoothly collapses and hides until the next interaction or notification.
-  * **Updated Settings Metadata:** Renamed option in Windhawk settings UI to `Auto-hide island (all states)` (`AutoHideIdleSeconds`) with clarified description explaining universal state support.
+  * **Updated Settings Metadata:** Renamed option in the settings UI to `Auto-hide island (all states)` (`AutoHideIdleSeconds`) with clarified description explaining universal state support.
 
 #### 🍏 Native macOS Notch Style Mode (User Feedback / Feature Request)
 * **Problem / Request:** Users requested an option similar to the native Windows 11 style, but designed to resemble a MacBook notch where the island sticks flush to the top edge of the upper screen.

@@ -8,7 +8,7 @@ Anything not tested is listed under *Unverified*. Last updated: 2026-12-10 (afte
 
 | # | Milestone | Status |
 | --- | --- | --- |
-| 0 | Repository audit | Done: `docs/PHASE4_AUDIT.md` §1–§8 (repo, lifecycle, settings, risks) and §M0 below (state model) |
+| 0 | Repository audit | Done: §M0 below (state model) |
 | 1 | Activity architecture | Partial: engine done and integrated (see M1 report); per-activity renderers come in M2 |
 | 2 | UI and animation redesign | Not started |
 | 3 | New integrations | Not started |
@@ -78,7 +78,6 @@ Bugs found and fixed during M6: release notes were garbled (PowerShell 5.1 read 
 | Decision | Reason |
 | --- | --- |
 | Keep C++20 (`/std:c++20`) | The existing code needs it (audit §2.7). |
-| `dynamic-island-for-windows.wh.cpp` is never modified | It *is* the Windhawk build; all new work is in standalone files or `island.cpp`. |
 | Default activity priorities reproduce today's order exactly | "Preserve existing behaviour." The master plan's P0–P6 bands are supported and configurable (`Activities.Priority.<Kind>`); changing the defaults is a product decision for a later release. |
 | Update repository comes from CI (`github.repository`) | No repository was named; release builds get `DI_UPDATE_REPO` from the workflow, and local builds have updates disabled. |
 | Local git repository with commits per milestone; nothing pushed | Rollback safety; publishing needs the user's GitHub account. |

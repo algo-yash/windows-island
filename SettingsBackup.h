@@ -41,7 +41,7 @@ bool ValidateSettingsText(const std::string& ini, Preview* preview, std::wstring
 Result Export(const std::wstring& zipPath, bool includeFileTray);
 Preview Inspect(const std::wstring& zipPath);
 // Applies a backup that Inspect() accepted. Makes an automatic backup of the
-// current config first. The caller reloads the app (WhTool_ModSettingsChanged).
+// current config first. The caller reloads the app (AppModSettingsChanged).
 Result Import(const std::wstring& zipPath);
 // Clears settings.ini and runtime.ini to built-in defaults, after an automatic
 // backup. File Tray and lyrics cache are left alone.

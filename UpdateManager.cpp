@@ -9,7 +9,7 @@
 #include "crypto_util.h"
 #include "file_util.h"
 #include "json_lite.h"
-#include "wh_shim.h"
+#include "app_shim.h"
 
 namespace Update {
 namespace {
@@ -321,7 +321,7 @@ DownloadResult Download(Http::Transport& http, const Manifest& m, const std::wst
     if (actual.empty() || actual != m.sha256) {
         DeleteFileW(partial.c_str());
         r.error = L"The download failed its SHA-256 check and was deleted. It was not run.";
-        Wh_Log(L"Update: SHA-256 mismatch for %s (expected %S, got %S).", InstallerFileName(m).c_str(),
+        App_Log(L"Update: SHA-256 mismatch for %s (expected %S, got %S).", InstallerFileName(m).c_str(),
                m.sha256.c_str(), actual.c_str());
         return r;
     }
