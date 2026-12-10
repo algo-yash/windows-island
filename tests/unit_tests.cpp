@@ -1007,6 +1007,17 @@ int HandoffCommand(const std::wstring& setup, const std::wstring& version) {
 int wmain(int argc, wchar_t** argv) {
     if (argc == 4 && wcscmp(argv[1], L"--download") == 0) return DownloadCommand(argv[2], argv[3]);
     if (argc == 4 && wcscmp(argv[1], L"--handoff") == 0) return HandoffCommand(argv[2], argv[3]);
+    if (argc == 3 && wcscmp(argv[1], L"--validate-manifest") == 0) {  // used by the release workflow
+        std::string json;
+        std::wstring err;
+        Update::Manifest m;
+        if (!FileUtil::ReadAll(argv[2], &json, 64 * 1024, &err) || !Update::ParseManifest(json, &m, &err)) {
+            printf("INVALID: %ls\n", err.c_str());
+            return 1;
+        }
+        printf("valid: version %s, channel %s, %ls\n", m.version.c_str(), m.channel.c_str(), m.downloadUrl.c_str());
+        return 0;
+    }
     const bool network = argc >= 2 && wcscmp(argv[1], L"--network") == 0;
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);

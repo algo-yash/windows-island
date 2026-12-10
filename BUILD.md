@@ -70,7 +70,7 @@ Files live in `%LOCALAPPDATA%\DynamicIslandForWindows\`:
 | `runtime.ini` | Right-click menu toggles. |
 | `backups\auto-*.zip` | Automatic copy made before every import / reset (last 10 kept). |
 | `filetray\`, lyrics cache | Module data. |
-| `log.txt` | Log (rotation arrives in Phase 4 Stage 5). |
+| `Logs\dynamic-island.log*` | Rotating log (1 MB × 5), plus `crash-*.dmp` crash reports. |
 
 ## Files
 

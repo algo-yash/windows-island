@@ -1,171 +1,80 @@
-# 🏝️ Dynamic Island for Windows
+# Dynamic Island for Windows
 
-A smooth, interactive overlay for your desktop, inspired by Apple's Dynamic Island. It brings a sleek media widget, notifications, and system alerts to Windows without slowing down your PC.
+**A contextual activity layer for your desktop.**
 
----
+A small floating island at the top of your screen that shows what is happening on your PC — music with live lyrics, timers, downloads, device and battery alerts, notifications, volume and brightness — and expands into a richer card when you hover or click it. It stays out of the way in full-screen apps and costs almost no CPU while idle.
 
-## 📸 See it in Action
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/desktop.png" alt="Dynamic Island running on the desktop" width="900" style="border-radius: 8px; margin: 10px;"/>
-</p>
+Inspired by the iPhone's Dynamic Island. Not affiliated with, endorsed by, or connected to Apple Inc.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/Full-preview-v2.png" alt="Dynamic Island surfaces" width="760" style="border-radius: 8px; margin: 10px;"/>
+  <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/desktop.png" alt="Dynamic Island on the Windows desktop" width="860"/>
 </p>
 
-### 🎵 Live Lyrics
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/main/previews/lyrics.png" alt="Live Lyrics on Dynamic Island" width="880" style="border-radius: 8px; margin: 10px;"/>
-</p>
-
-### 🪟 Real Blur & Acrylic Backdrop
-
-<p align="center">
-  <video src="https://github.com/devcode90/Dynamic-Island-for-Windows/raw/main/previews/blur.mp4" controls="controls" muted="muted" width="880" style="border-radius: 8px; margin: 10px; max-height: 480px;">
-    <a href="https://github.com/devcode90/Dynamic-Island-for-Windows/raw/main/previews/blur.mp4">
-      <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/main/previews/blur-acrylic.png" alt="Dynamic Island Real Blur & Acrylic Backdrop" width="880" style="border-radius: 8px; margin: 10px;"/>
-    </a>
-  </video>
-</p>
-
-### Dashboards
-
-| Media Player | Calendar | Weather | Game Overlay | Idle View |
+| Media | Calendar | Weather | Game overlay | Idle |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/media-v2.png" width="200" /> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/calendar.png" width="200" /> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/weather-v2.png" width="200" /> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/gamebar-v2.png" width="200" /> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/idle-v2.png" width="200" /> |
+| <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/media-v2.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/calendar.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/weather-v2.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/gamebar-v2.png" width="170"/> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/idle-v2.png" width="170"/> |
 
-### Hardware Monitor
+## Download
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/hardware-monitor.png" alt="Hardware Monitor" width="420" style="border-radius: 8px; margin: 10px;"/>
-</p>
+Get the latest version from the **Releases** page of this repository:
 
-### Themes
+- `DynamicIsland-Setup-x64.exe` — installer (recommended; no administrator rights needed, updates itself).
+- `DynamicIsland-Portable-x64.zip` — run without installing.
+- `SHA256SUMS.txt` — checksums to verify your download.
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/themes.png" alt="Themes" width="760" style="border-radius: 8px; margin: 10px;"/>
-</p>
+See [INSTALLATION.md](INSTALLATION.md) for details.
 
-### Privacy Indicators
+## Requirements
 
-| Camera Detected | Microphone Detected |
-| :---: | :---: |
-| <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/camera-detected-v2.png" width="200" /> | <img src="https://raw.githubusercontent.com/devcode90/Dynamic-Island-for-Windows/9fdd6610ff4e48928ecde99362a87f1d43afefbe/previews/mic-detected-v2.png" width="200" /> |
+- Windows 10 version 1809 or later, or Windows 11, **x64**. (ARM64 is not built yet.)
+- For blur/acrylic: Windows *Transparency effects* on and Battery saver off.
+- For notifications on the island: *Settings → Privacy & security → Notifications → Let apps access your notifications*.
 
----
+Tested on Windows 11 24H2 at 150 % scaling; other versions follow from the APIs used and are not yet individually tested.
 
-## ✨ What it does
+## Features
 
-**🚀 New Features (Added in Latest Update):**
+- **Media** — album art, title/artist/album, progress, playback controls, audio spectrum, multiple players with source switching, live synchronized lyrics (LRCLIB) with a local cache.
+- **Song recognition** — identify the song playing on your PC (`Ctrl+Alt+R`).
+- **Quick Lookup** — definitions and summaries from Wiktionary/Wikipedia (`Ctrl+Alt+Space`, off by default).
+- **Activity engine** — alerts take over temporarily and the island returns to what you were doing; the order is configurable (`Activities.Priority.*`).
+- **System alerts** — volume and brightness flyouts, battery, Caps/Num Lock, USB, Bluetooth (with battery level), Do Not Disturb, download progress, notifications, clipboard preview.
+- **Privacy dots** — orange for microphone, green for camera.
+- **Dashboards** — scroll between calendar, weather (wttr.in), hardware monitor, File Tray and custom widgets.
+- **Productivity** — focus timer, File Tray (park files on the island).
+- **Game overlay** — FPS, CPU, GPU, RAM, disk.
+- **Look** — pill, notch or Windows 11 style; 8 themes plus custom colours; real blur/acrylic; 12 languages; per-monitor DPI aware.
+- **Product** — installer, Start with Windows, secure automatic updates (stable/beta), settings backup/restore, local diagnostics.
 
-- 🎤 **Live Lyrics:** Switch on "Show lyrics on collapsed island" from the right-click menu to see the current line pan across the pill as it is sung.
-- 🎶 **Song Recognition (Shazam):** Identify any track playing on your desktop in seconds — the island listens to your system audio and displays the song title, artist, and cover art with zero API keys required.
-- 📖 **Quick Lookup:** Once enabled under Modules, press `Ctrl+Alt+Space` to open a search box right on the island to instantly find definitions or summaries for words and clipboard text.
-- 🔀 **Cross-Source Media Switching:** Smoothly swap between active playback controls of multiple media apps simultaneously without opening the apps.
-- 💾 **Lyrics Cache:** Fast, local caching of lyrics retrieved from LRCLIB (sending title, artist, album, and duration to look up matching tracks) stored in the mod's storage folder with a tiny disk footprint.
-- 📺 **Full-Screen Autohide:** Smart autohide ensures the island stays completely out of your way during full-screen apps, videos, and gaming.
-- 🙈 **Instant Hide/Unhide:** Toggle the island visibility instantly with a customizable shortcut (Default: `Ctrl+Alt+D`). It consumes almost no CPU while hidden!
-- 🕒 **Expandable Hover Clock:** Hover over the island to instantly expand a sleek clock displaying the current time and date.
-- ⏱️ **Built-in Focus Timer:** Stay productive by launching a focus timer anytime simply by right-clicking the island.
-- 📶 **Bluetooth Integration:** Get rich notifications showing the connected device's name, battery level, and logo whenever a Bluetooth device connects or disconnects.
-- 🎵 **Smooth Media Controls:** Fully overhauled media controls directly from the island. No more lag or bugs—just fluid, instant playback control alongside live album art.
-- 🖼️ **Image Clipboard Thumbnails:** Instantly preview a thumbnail of any image you copy to your clipboard. It's highly optimized and adds zero load to your system.
-- 🔕 **Do Not Disturb Integration:** Respects Windows notification panel Do Not Disturb mode and displays a status alert when toggled.
+## Using it
 
-**Core Features:**
+- Hover (or click) the island to expand it; scroll to switch views; right-click for the menu.
+- Tray icon: right-click for Show/Hide, **Settings…**, **Check for updates…**, Exit; double-click for Settings.
+- `Ctrl+Alt+D` hides/shows the island.
+- All options: **Settings** (9 tabs). Every key is documented in [settings.ini.example](settings.ini.example).
 
-- 🟢 **Privacy Dots:** See an orange dot when your mic is on and a green dot for your camera.
-- 📅 **Dashboards:** Scroll your mouse wheel to easily switch between Media, Calendar, and live Weather (via wttr.in).
-- 🔒 **Key Alerts:** Get quick visual popups when you hit Caps Lock or Num Lock.
-- 🔋 **Battery & Power:** Fluid animations when you plug in, unplug, or hit low battery.
-- 🔌 **USB Status:** Visual alerts whenever you plug in a USB drive.
-- 🎢 **360Hz+ Fluid Animations:** Ultra-smooth spring physics with support for high refresh rate monitors (up to 360Hz/500Hz+) with zero idle CPU drain.
-- 🖥️ **Windows 11 Style:** Swap to a modern Windows 11 Fluent style.
-- 📊 **Game Overlay:** Real-time FPS, CPU, GPU, and RAM stats built right in.
-- 📋 **Text & Notifications:** Instantly preview your text clipboard history or see your latest Windows notifications.
-- 🎨 **Themes & Fonts:** Eight curated themes — Obsidian, Graphite, Slate, Nord, Evergreen, Espresso, Plum, and a light Porcelain — switchable from the right-click Theme submenu, or customize your own palette and use custom font families.
+## Documentation
 
----
+| | |
+| --- | --- |
+| [INSTALLATION.md](INSTALLATION.md) | Install, portable use, uninstall |
+| [UPDATING.md](UPDATING.md) | How updates work, channels, verification |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common problems and diagnostics |
+| [PRIVACY.md](PRIVACY.md) | What is stored, what goes over the network |
+| [SECURITY.md](SECURITY.md) | Reporting vulnerabilities, update security |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Building, testing, code layout |
+| [BUILD.md](BUILD.md) | Build and installer commands |
+| [docs/RELEASING.md](docs/RELEASING.md) | Publishing a release |
+| [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | Roadmap and what is done |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
 
-## ⚙️ Customization
+The original Windhawk mod and its README live on: [dynamic-island-for-windows.wh.cpp](dynamic-island-for-windows.wh.cpp), [docs/WINDHAWK_MOD_README.md](docs/WINDHAWK_MOD_README.md).
 
-Tweak the mod easily from the **Windhawk settings panel**:
+## Credits
 
-- **Position:** Place it Top Center, Top Left, Top Right, Bottom Center, Bottom Left, or Bottom Right, with optional separate vertical offsets for the collapsed and expanded states.
-- **Scale & Fonts:** Adjust the size scale, scale all island text independently from 70% to 160%, and specify any custom font family with automatic system fallbacks.
-- **Shortcuts:** Customize your keyboard shortcuts, including the instant hide/unhide toggle (Default: `Ctrl+Alt+D`).
-- **Style:** Choose the classic iPhone Pill look, macOS Notch, or modern Windows 11 style.
-- **Themes & Colors:** Choose built-in presets (with matching borders), set custom palette colors, or let album art dynamically tint the island. Hex colors accept an alpha channel (`#RRGGBBAA`) for a translucent island with crisp text.
-- **Depth & Material:** Toggle the layered depth shading, the specular glass edge, and the soft drop shadow, and dial the album-art accent bloom from 0 to 200%.
-- **Backdrop Material:** Turn on real Windows blur or frosted acrylic behind the island, then set how much of it shows through. Requires Windows 10 1803 or newer (on older builds the island just stays opaque) and Windows' **Transparency effects** turned on, see the note below.
-- **Language:** Pick from 12 languages, or let the island follow your Windows display language.
-- **Clock & Date:** Choose 12- or 24-hour time, show seconds, promote the date above the time, and set a custom date pattern — CJK forms like `yyyy年MM月dd日` work as typed.
-- **File Tray:** Enable the shelf, then drag files onto the island to park them. Click a row to open it; right-click the island to clear it. Files are only referenced, never copied or moved.
-- **Media Exclusions:** Name apps or sites that should never make the island expand on a track change, so short-form video feeds stop popping it open.
-- **Game Overlay:** Choose which of FPS, CPU, GPU, RAM and disk to show, and switch to a compact strip that fits the taskbar.
-- **Refresh Rate & Animations:** Match your display's refresh rate (up to 360Hz/500Hz+), select physics styles (Smooth, Default, Bouncy, Snappy), and fine-tune animation speeds.
-- **Audio Spectrum & Progress Bar:** Choose the audio visualizer next to the album art (Classic Bars, Pulse Orb, Plasma Thread or Peak Matrix) and the look of the song progress bar (Slim, Wavy, Squiggle or Bar).
-- **Track-Change Animations:** Optionally animate the song title, artist, album, cover flip, playback controls and the collapsed pill's cover spin. Off by default, in **Animations & Performance**.
-- **Media Pill Clock:** Optionally show the current time on the left of the collapsed media pill, using the same 12/24-hour and seconds settings as the idle clock.
-- **Volume & Brightness Flyouts:** Slider banners appear on the island when the system volume or your laptop screen brightness changes. Both can be switched off in **Modules & Features**.
-- **Modules & Visibility:** Configure media, dashboards, privacy dots, system flyouts, auto-hide idle behavior, and shortcuts.
-- **Notification Permission (for Notifications):** Windows must allow apps to read your notifications. Turn on **Settings → Privacy & security → Notifications → "Let apps access your notifications"**. If this is off, Windows denies the listener and no notification will reach the island no matter how the mod is configured. When notifications still don't show, check the mod's log in Windhawk for a "permission not granted" line. Note: notifications from command-line consoles and terminal hosts (PowerShell, cmd.exe, conhost) are filtered out by default to avoid toast spam from terminal scripts and build jobs.
+Dynamic Island for Windows was created as a Windhawk mod by **Himanshu ([devcode90](https://github.com/devcode90))**, with major contributions from
+[Sarthak Singh](https://github.com/sarthakaksh), [ciizerr](https://github.com/ciizerr), [ChrisSch-dev](https://github.com/ChrisSch-dev),
+[thevioletto](https://github.com/thevioletto), [David Ravelo](https://github.com/DavidRaveloU) and [Retr0dev-jpg](https://github.com/Retr0dev-jpg)
+(details in [docs/WINDHAWK_MOD_README.md](docs/WINDHAWK_MOD_README.md)). This repository packages it as a standalone Windows application.
 
-> [!NOTE]
-> **Blur & Acrylic need Windows' Transparency effects.**
->
-> Windows does not enable this on every PC by default, and the Blur and Acrylic backdrop will not show without it (you will only see a flat tint instead). Turn it on in **Settings → Personalization → Colors → Transparency effects**. On Windows 11 you can also find it under **Settings → Accessibility → Visual effects → Transparency effects**.
->
-> Also make sure **Battery saver** is off, because it disables these effects too. Then pick a material under **Mod Settings → Themes → Backdrop material**. The change applies live, no restart needed.
-
-> [!IMPORTANT]
-> **The right-click menu is per-session, not persistent configuration.**
->
-> **Theme**, **shape style** (Pill / Notch / Windows 11) and **pin open** are re-applied from your Windhawk settings every time the mod restarts, so a reboot, a mod update, or disabling and re-enabling the mod will discard whatever you picked from the menu. Set anything you want to keep in the **Mod Settings** tab instead.
->
-> Transparency and Expand-on-hover chosen from the menu do survive a restart, but the settings tab remains the reliable place to configure them.
-
----
-
-## 💬 Let's Chat!
-
-Found a bug? Have a cool feature idea? We want to hear from you! Please drop an issue on our [GitHub Repository](https://github.com/devcode90/Dynamic-Island-for-Windows/issues). Your feedback keeps this mod alive.
-
----
-
-## 🙌 Shoutouts
-
-- **[Sarthak Singh (sarthakaksh)](https://github.com/sarthakaksh)**: Major feature overhaul including smoothing animations, strip mode, lyrics for songs, song recognition (Shazam),  quick lookup, Cross-Source Media Switching, the right-click focus timer, hover clock, robust media controls, zero-CPU instant hide shortcut, Bluetooth battery integration, image clipboard thumbnails, and full-screen autohide fixes.
-- **[ciizerr](https://github.com/ciizerr)**: Massive thanks for fixing UI alignments, smoothing out the dashboard sizing, and polishing the calendar and weather tabs.
-- **[ChrisSch-dev @GitHub](https://github.com/ChrisSch-dev)**: Added album title support, word wrapping for weather descriptions, sleep resume fixes, and various performance/movement stability improvements.
-- **[thevioletto @GitHub](https://github.com/thevioletto)**: Added custom font support, Windows Do Not Disturb integration and status alerts, improved album art color extraction, reorganized settings into logical categories, and fixed various UI, media, and theme edge cases.
-- **[David Ravelo (DavidRaveloU) @GitHub](https://github.com/DavidRaveloU)**: Added selectable audio spectrum styles with a live frequency analyzer, new progress bar styles, optional track-change animations for the title, cover flip, playback controls and pill cover spin, an optional clock in the collapsed media pill, and a brightness slider flyout.
-- **[Retr0dev-jpg @GitHub](https://github.com/Retr0dev-jpg)**: Event-driven volume flyout with animated bar and default device switching, plus a calendar that follows the Windows locale for weekday initials and first day of the week (with a Monday/Sunday override).
-
----
-
-## 🤝 Contributing
-
-We love community contributions! If you want to add a feature or fix a bug, please follow these strict rules to ensure high-quality updates:
-
-1. **Fork & Branch:** Fork the repository and create your feature branch.
-2. **Respect Existing Features:** Do not outright remove or break other people's features unless you have a critical, fully explained reason in your PR. You are highly encouraged to *refine* and *improve* existing features, but destructive changes without discussion will not be accepted.
-3. **Credit Yourself:** After completing your feature, add your name and a short summary of your contribution to the **Credits** section in both `README.md` and the top comment block of `dynamic-island-for-windows.wh.cpp`!
-4. **Submit a PR:** Push to your fork and submit a Pull Request.
-
----
-
-## 🛠️ Nerd Stuff
-
-Built with C++23 and deeply integrated with Windows for maximum performance:
-
-- **Direct2D & High Refresh Rate Pacing:** Hardware-accelerated rendering with intelligent 1ms timer resolution and zero-spin frame pacing for buttery smooth animations up to 360Hz/500Hz+.
-- **Zero Lag:** Rate-limited polling and efficient system hooks mean it uses almost 0% CPU in the background.
-
----
-
-## 📜 License
-
-This project uses the [MIT License](LICENSE). Feel free to build on it!
+MIT License — see [LICENSE](LICENSE).

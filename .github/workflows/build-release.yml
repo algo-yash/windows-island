@@ -1,0 +1,135 @@
+# Build, test and (on v* tags) publish Dynamic Island for Windows.
+#
+# Every push / pull request: Release x64 and Debug x64 are built and the unit
+# tests run. A tag "v1.5.0" (stable) or "v1.5.0-beta.1" (beta, published as a
+# GitHub pre-release) additionally builds the installer, signs when a
+# certificate is configured, generates release assets, validates the update
+# manifest and creates the GitHub Release. Any failing step stops the job, so
+# nothing is published from a failed build.
+#
+# Optional repository secrets for code signing (see docs/RELEASING.md):
+#   SIGN_CERT_PFX_BASE64, SIGN_CERT_PASSWORD
+# Only x64 is built: ARM64 is not supported yet.
+
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.config }} x64)
+    runs-on: windows-2022
+    strategy:
+      fail-fast: true
+      matrix:
+        config: [release, debug]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run unit tests
+        shell: cmd
+        run: build.bat ${{ matrix.config }} test
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: dynamic-island-${{ matrix.config }}-x64
+          path: |
+            build/${{ matrix.config }}/dynamic-island.exe
+            build/${{ matrix.config }}/dynamic-island.pdb
+          retention-days: 14
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    env:
+      SIGN_CERT_PFX_BASE64: ${{ secrets.SIGN_CERT_PFX_BASE64 }}
+      SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Release parameters
+        id: params
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.Substring(1)
+          if ($version -notmatch '^(\d+\.\d+\.\d+)(-([0-9A-Za-z.-]+))?$') { throw "Tag $tag is not v<SemVer>." }
+          $core = $Matches[1]; $pre = $Matches[3]
+          $header = Get-Content version.h -Raw
+          if ($header -notmatch '#define DI_VERSION_STRING "([^"]+)"') { throw "DI_VERSION_STRING not found in version.h" }
+          if ($Matches[1] -ne $core) { throw "Tag $tag does not match version.h ($($Matches[1]))." }
+          $channel = if ($pre) { "beta" } else { "stable" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "channel=$channel" >> $env:GITHUB_OUTPUT
+          "DI_UPDATE_REPO=${{ github.repository }}" >> $env:GITHUB_ENV
+          "DI_RELEASE_CHANNEL=$channel" >> $env:GITHUB_ENV
+          if ($pre) { "DI_VERSION_PRERELEASE=$pre" >> $env:GITHUB_ENV }
+          Write-Host "Release $version ($channel) for ${{ github.repository }}"
+
+      - name: Build and test (release, with update repository)
+        shell: cmd
+        run: build.bat release test
+
+      - name: Sign app
+        shell: pwsh
+        run: ./scripts/sign.ps1 -Files build/release/dynamic-island.exe
+
+      - name: Install Inno Setup if missing
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
+      - name: Build installer
+        shell: pwsh
+        run: ./scripts/build-installer.ps1
+
+      - name: Sign installer
+        shell: pwsh
+        run: ./scripts/sign.ps1 -Files build/installer/DynamicIsland-Setup-x64.exe
+
+      - name: Assemble release assets
+        shell: pwsh
+        run: ./scripts/make-release.ps1 -Version "${{ steps.params.outputs.version }}" -Repo "${{ github.repository }}"
+
+      - name: winget manifests (artifact only; submitted manually)
+        shell: pwsh
+        run: ./scripts/make-winget.ps1 -Version "${{ steps.params.outputs.version }}" -Repo "${{ github.repository }}" -Publisher "${{ github.repository_owner }}"
+
+      - name: Note unsigned builds in the release notes
+        if: env.SIGN_CERT_PFX_BASE64 == ''
+        shell: pwsh
+        run: Add-Content build/dist/RELEASE_NOTES.md "`n`n> This release is not code-signed. Windows SmartScreen may warn on first run; verify the download against SHA256SUMS.txt."
+
+      - name: Upload release assets as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.params.outputs.version }}
+          path: build/dist/
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.params.outputs.version }}"
+          $files = "DynamicIsland-Setup-x64.exe","DynamicIsland-Portable-x64.zip","SHA256SUMS.txt","release-manifest.json","CHANGELOG.md" | ForEach-Object { "build/dist/$_" }
+          $flags = @("--title", "Dynamic Island for Windows $v", "--notes-file", "build/dist/RELEASE_NOTES.md")
+          if ("${{ steps.params.outputs.channel }}" -eq "beta") { $flags += "--prerelease" }
+          gh release create "v$v" @files @flags

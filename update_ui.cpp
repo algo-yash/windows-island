@@ -15,6 +15,8 @@
 #include "version.h"
 #include "wh_shim.h"
 
+std::string DiFullVersion();  // version_check.cpp
+
 namespace UpdateUi {
 namespace {
 
@@ -88,7 +90,7 @@ std::wstring HoursToLocalDate(int hours) {
 
 Update::Config MakeConfig(bool manual) {
     Update::Config cfg;
-    cfg.currentVersion = DI_VERSION_STRING;
+    cfg.currentVersion = DiFullVersion();
     cfg.channel = SettingUtf8(L"Updates.Channel", DI_RELEASE_CHANNEL);
     if (cfg.channel != "beta") cfg.channel = "stable";
     cfg.skippedVersion = SettingUtf8(L"Updates.SkippedVersion");
@@ -212,9 +214,9 @@ LRESULT CALLBACK DialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             const std::wstring ver = FileUtil::Utf8ToWide(m.version);
             Child(hwnd, L"STATIC", manual ? L"A manual update is needed" : L"An update is available", 0, 16, 12, 480, 26, 0, 0, true);
             std::wstring line = manual
-                ? L"Version " + ver + L" can't be installed automatically from version " DI_VERSION_WSTRING
+                ? L"Version " + ver + L" can't be installed automatically from version " + FileUtil::Utf8ToWide(DiFullVersion()) +
                   L". Download it from the release page."
-                : L"Dynamic Island " + ver + L" is ready to install. You have version " DI_VERSION_WSTRING L".";
+                : L"Dynamic Island " + ver + L" is ready to install. You have version " + FileUtil::Utf8ToWide(DiFullVersion()) + L".";
             Child(hwnd, L"STATIC", line.c_str(), 0, 16, 44, 488, 34);
             std::wstring meta = L"Released " + FileUtil::Utf8ToWide(m.releaseDate) + L"  -  " +
                                 FileUtil::Utf8ToWide(m.channel) + L" channel";
@@ -407,7 +409,7 @@ void OnCheckDone(bool manual, Update::CheckResult* raw) {
                 break;
             case Update::Status::UpToDate:
             case Update::Status::Skipped: {
-                std::wstring msg = L"You're up to date.\n\nDynamic Island " DI_VERSION_WSTRING L" is the newest " +
+                std::wstring msg = L"You're up to date.\n\nDynamic Island " + FileUtil::Utf8ToWide(DiFullVersion()) + L" is the newest " +
                                    FileUtil::Utf8ToWide(MakeConfig(true).channel) + L" version.";
                 MessageBoxW(owner, msg.c_str(), L"Dynamic Island Update", MB_OK | MB_ICONINFORMATION);
                 break;

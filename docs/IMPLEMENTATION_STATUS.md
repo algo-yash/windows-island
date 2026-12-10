@@ -2,7 +2,7 @@
 
 Tracks the master plan ("Complete Product Transformation") milestone by milestone.
 Status values: **Done** (built and tested), **Partial** (some parts built and tested, others listed as remaining), **Not started**.
-Anything not tested is listed under *Unverified*. Last updated: 2026-12-10.
+Anything not tested is listed under *Unverified*. Last updated: 2026-12-10 (after M6).
 
 ## Milestone overview
 
@@ -14,7 +14,7 @@ Anything not tested is listed under *Unverified*. Last updated: 2026-12-10.
 | 3 | New integrations | Not started |
 | 4 | Plugin ecosystem / Live Activities API | Not started |
 | 5 | Performance and reliability | Not started (some groundwork: event-driven volume was already upstream) |
-| 6 | Product distribution | Partial: installer, startup, updater, settings backup done; diagnostics, CI, signing, winget, docs remaining |
+| 6 | Product distribution | Done locally (see M6 report); publishing needs the user's GitHub repo / certificate |
 | 7 | Final release validation | Not started |
 
 ## M0 — State-model audit (verified in source)
@@ -41,6 +41,23 @@ Anything not tested is listed under *Unverified*. Last updated: 2026-12-10.
 **Unverified:** middle-click dismiss at runtime (option off by default); priority overrides at runtime (logic unit-tested, settings parsing not exercised live).
 
 **Not done (moved to M2):** per-activity compact/expanded renderers (`IActivity::RenderCompact/Expanded`); posted activities are ranked by the engine but not drawn yet (island.cpp filters to `Origin::Source`).
+
+## M6 report — Product distribution
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Installer (`installer/DynamicIsland.iss`) | Done | 33/33 end-to-end checks (`scripts/test-installer.ps1`): fresh install, upgrade while running, downgrade refused, uninstall, reinstall |
+| Startup manager (`StartupManager.*`) | Done | unit tests incl. Task-Manager-disabled and stale-path repair |
+| Updater (`UpdateManager.*`, `update_ui.*`) | Done; live GitHub path unverified | 116 tests; real hand-off upgrade 1.4.0→1.4.1 in 4.8 s; dialog checked visually. DNS was down for the live test |
+| Settings backup (`SettingsBackup.*`) | Done | round-trip, rejection, auto-backup tests |
+| Diagnostics (`Diagnostics/*`) | Done | logger/rotation/redaction/export tests; crash handler verified with a forced crash (log line + 54 KB minidump) |
+| CI/CD (`.github/workflows/build-release.yml`) | Written, **not run on GitHub** | YAML parses; every release step was dry-run locally (build with repo injected → installer → assets → manifest validated by the app's parser → winget manifests) |
+| Code signing (`scripts/sign.ps1`) | Wired, **not exercised** | no certificate available; unsigned path verified (reports "NOT signed", release notes say so) |
+| winget (`scripts/make-winget.ps1`) | Generated + validated | `winget validate`: "Manifest validation succeeded" (example values); not submitted |
+| Docs | Done | README, INSTALLATION, UPDATING, TROUBLESHOOTING, PRIVACY, SECURITY, CONTRIBUTING, docs/RELEASING, CHANGELOG (Unreleased) |
+| Beta versions | Done | `DI_VERSION_PRERELEASE` from the tag so a beta build compares correctly against later betas |
+
+Bugs found and fixed during M6: release notes were garbled (PowerShell 5.1 read UTF-8 as ANSI); manifest validation could be passed by an old test binary (now requires explicit "valid:" output); `FileUtil::ReadAll` could not read the open log; private data in 7 log lines.
 
 ## Decisions taken without asking (per the user's instruction to proceed autonomously)
 

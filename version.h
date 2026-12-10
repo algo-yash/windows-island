@@ -12,6 +12,13 @@
 #define DI_VERSION_STRING "1.4.0"
 #define DI_VERSION_WSTRING L"1.4.0"
 
+// SemVer pre-release suffix without the dash ("beta.1"), set by CI for beta
+// tags (v1.5.0-beta.1). Empty for stable builds. The numeric parts above stay
+// the VERSIONINFO / installer version.
+#ifndef DI_VERSION_PRERELEASE
+#define DI_VERSION_PRERELEASE ""
+#endif
+
 // Release channel this binary was built for: "stable" or "beta".
 #ifndef DI_RELEASE_CHANNEL
 #define DI_RELEASE_CHANNEL "stable"

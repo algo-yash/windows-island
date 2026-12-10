@@ -4,6 +4,30 @@ All notable changes, enhancements, and bug fixes for **Dynamic Island for Window
 
 ---
 
+## [Unreleased] — standalone application
+
+### New
+- Standalone Windows app (no Windhawk needed) with tray icon, single instance, `--settings` / `--quit` / `--autostart` switches.
+- Per-user installer (Inno Setup): no admin rights, upgrade in place, settings always kept, uninstall asks before deleting data.
+- Start with Windows (respects Task Manager's on/off choice), optional startup delay.
+- Secure automatic updates from GitHub Releases: stable/beta channels, resumable downloads, SHA-256 and signature checks, Remind me later / Skip this version.
+- Settings backup: export/import ZIP with validation, restore defaults, automatic backup before every change.
+- Diagnostics: rotating log in `Logs\`, local crash reports, app health check, diagnostics export (settings and crash reports only with consent).
+- Activity engine: alerts take over and the island returns to what you were doing; order configurable with `Activities.Priority.*`; optional middle-click dismiss (`Gestures.MiddleClick=dismiss`).
+- Settings window: System tab (startup, backup, updates, diagnostics), modern controls and fonts.
+
+### Fixed
+- Island was blurry on high-DPI displays in the standalone build (now per-monitor DPI aware).
+- Widgets-tab buttons (Up/Down/Add/Edit/Remove) did nothing.
+- Settings window: only the first tab scrolled with the scrollbar; reopening could show a stale tab; Exit while Settings was open was ignored.
+- Tray icon disappeared after Explorer restarted.
+- `build.bat` could not run (line endings) and hard-coded one SDK version.
+
+### Privacy
+- Logs no longer contain track titles, Bluetooth device names or the weather city; the user-profile path is redacted. The old unredacted `log.txt` is deleted on first start.
+
+---
+
 ## [1.4.0] — 2026-10-20
 
 ### ✨ New Features

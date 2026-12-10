@@ -21,6 +21,13 @@ static_assert(StrEq(DI_VERSION_STRING,
 
 const wchar_t* DiVersionString() { return DI_VERSION_WSTRING; }
 
+// Full SemVer, e.g. "1.5.0" or "1.5.0-beta.1" (what the updater compares).
+std::string DiFullVersion() {
+    std::string v = DI_VERSION_STRING;
+    if (DI_VERSION_PRERELEASE[0]) v += std::string("-") + DI_VERSION_PRERELEASE;
+    return v;
+}
+
 const wchar_t* DiArchitecture() {
 #if defined(_M_ARM64)
     return L"arm64";
