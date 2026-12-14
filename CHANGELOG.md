@@ -4,6 +4,10 @@ All notable changes, enhancements, and bug fixes for **Dynamic Island for Window
 
 ---
 
+## [1.5.3] — 2026-12-14
+
+- Fixed the island getting stuck on the "Do Not Disturb" pill. Windows sometimes flips Do Not Disturb off and straight back on every few seconds; each blip restarted the 3-second alert, so it never went away and the island could not open to show its widgets. A change is now shown only once it has held for half a second.
+
 ## [1.5.2] — 2026-12-14
 
 - Widgets: adding a text or shortcut widget works again. The Add/Edit window closed as soon as you typed, because its text boxes shared IDs with OK and Cancel.

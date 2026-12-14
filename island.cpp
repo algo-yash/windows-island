@@ -5532,6 +5532,35 @@ typedef NTSTATUS(NTAPI* PFN_NtQueryWnfStateData)(
 
 constexpr ULONG64 kWnfQuietHoursActiveProfileChanged = 0xD83063EA3BF1C75ULL;
 
+// Windows sometimes flips the Do Not Disturb state off and straight back on
+// (a ~70 ms blip, repeated every few seconds while some apps run). Announcing
+// every edge kept the 3-second DND pill on screen permanently, which also kept
+// the island from expanding to its dashboard. So a change is announced only
+// once it has held for kDndSettleMs, and only if it differs from what was last
+// shown.
+constexpr DWORD kDndSettleMs = 500;
+std::atomic<bool> g_dndAnnounced = false;     // state the island last showed
+std::atomic<bool> g_dndCheckPending = false;  // a settle timer is running
+
+void ScheduleDndAnnouncement() {
+    if (g_dndCheckPending.exchange(true)) return;  // one timer at a time
+    std::thread([] {
+        Sleep(kDndSettleMs);
+        g_dndCheckPending.store(false);
+        const bool now = g_isDnDActive.load();
+        if (now == g_dndAnnounced.load()) return;  // a blip that settled back
+        g_dndAnnounced.store(now);
+        if (!g_settings.doNotDisturbIndicator) return;
+        {
+            std::lock_guard lock(g_stateMutex);
+            g_state.doNotDisturb.active = true;
+            g_state.doNotDisturb.enabled = now;
+            g_state.doNotDisturb.expiresAt = NowSeconds() + 3.0;
+        }
+        TriggerNudge();
+    }).detach();
+}
+
 NTSTATUS NTAPI WnfDndCallback(
     ULONG64 stateName,
     ULONG changeStamp,
@@ -5549,19 +5578,12 @@ NTSTATUS NTAPI WnfDndCallback(
     static std::atomic<bool> s_firstWnf = true;
     if (s_firstWnf.exchange(false)) {
         g_isDnDActive.store(active);
+        g_dndAnnounced.store(active);
         return 0;
     }
 
-    const bool prev = g_isDnDActive.exchange(active);
-    if (prev != active && g_settings.doNotDisturbIndicator) {
-        {
-            std::lock_guard lock(g_stateMutex);
-            g_state.doNotDisturb.active = true;
-            g_state.doNotDisturb.enabled = active;
-            g_state.doNotDisturb.expiresAt = NowSeconds() + 3.0;
-        }
-        TriggerNudge();
-    }
+    g_isDnDActive.store(active);
+    ScheduleDndAnnouncement();
     return 0;
 }
 
@@ -5578,6 +5600,7 @@ void SubscribeDndNotification() {
         ULONG64 stateName = kWnfQuietHoursActiveProfileChanged;
         if (pfnQuery(&stateName, nullptr, nullptr, &stamp, &val, &size) == 0 && size >= sizeof(int)) {
             g_isDnDActive.store(val != 0);
+            g_dndAnnounced.store(val != 0);
         }
     }
 
