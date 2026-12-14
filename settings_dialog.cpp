@@ -261,6 +261,7 @@ struct WidgetsTabState {
     HWND listbox = nullptr;
     HWND btnUp = nullptr, btnDown = nullptr, btnAddText = nullptr;
     HWND btnAddShortcut = nullptr, btnRemove = nullptr, btnEdit = nullptr;
+    HWND btnAddBuiltin = nullptr;
     std::vector<std::wstring> order;   // "calendar", "weather", "text1", ...
     std::vector<std::vector<std::wstring>> customs;  // {type, label, content}
 };
@@ -355,7 +356,7 @@ void SaveWidgetsState() {
 }
 
 // Handles the Widgets tab's buttons (Up/Down/Add Text/Add Shortcut/Edit/Remove).
-bool PromptCustomWidget(HINSTANCE, HWND, const std::wstring&, const std::wstring&, const std::wstring&, std::wstring&, std::wstring&);
+bool PromptCustomWidget(HINSTANCE, HWND, const std::wstring&, const std::wstring&, const std::wstring&, std::wstring&, std::wstring&, bool browse = false);
 
 void HandleWidgetsButton(UINT cmd, HWND owner) {
     HWND lb = g_widgetsTab.listbox;
@@ -395,7 +396,7 @@ void HandleWidgetsButton(UINT cmd, HWND owner) {
     }
     if (cmd == 0x303) {  // Add Shortcut
         std::wstring label, content;
-        if (PromptCustomWidget(hInst, owner, L"Add Shortcut Widget", L"Label", L"Target (app, file, or URL)", label, content)) {
+        if (PromptCustomWidget(hInst, owner, L"Add Shortcut Widget", L"Label", L"Target (app, file, or URL)", label, content, true)) {
             g_widgetsTab.customs.push_back({L"shortcut", label, content});
             int n = CustomTypeCount(g_widgetsTab.customs, L"shortcut");
             g_widgetsTab.order.push_back(L"shortcut" + std::to_wstring(n));
@@ -419,13 +420,33 @@ void HandleWidgetsButton(UINT cmd, HWND owner) {
                     if (PromptCustomWidget(hInst, owner, L"Edit Widget",
                         (t == L"text") ? L"Title" : L"Label",
                         (t == L"text") ? L"Text" : L"Target (app, file, or URL)",
-                        label, content)) {
+                        label, content, wcscmp(t, L"text") != 0)) {
                         w[1] = label; w[2] = content;
                         reload();
                     }
                     return;
                 }
             }
+        }
+        return;
+    }
+    if (cmd == 0x306) {  // Add Built-in: menu of built-in widgets not already listed
+        static const wchar_t* kBuiltins[] = {L"calendar", L"weather", L"hardware", L"filetray"};
+        HMENU menu = CreatePopupMenu();
+        int added = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (std::find(g_widgetsTab.order.begin(), g_widgetsTab.order.end(), kBuiltins[i]) != g_widgetsTab.order.end()) continue;
+            AppendMenuW(menu, MF_STRING, 1 + i, WidgetDisplayName(kBuiltins[i], g_widgetsTab.customs).c_str());
+            ++added;
+        }
+        if (!added) AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, L"All built-in widgets are already added");
+        RECT r{};
+        GetWindowRect(g_widgetsTab.btnAddBuiltin, &r);
+        int pick = (int)TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, owner, nullptr);
+        DestroyMenu(menu);
+        if (pick >= 1 && pick <= 4) {
+            g_widgetsTab.order.push_back(kBuiltins[pick - 1]);
+            reload();
         }
         return;
     }
@@ -585,8 +606,10 @@ void BuildWidgetsTab() {
     g_widgetsTab.btnAddShortcut = CreateWindowExW(0, L"BUTTON", L"Add Shortcut", WS_CHILD | WS_VISIBLE | WS_TABSTOP, bx, 100, 150, 24, rt.content, (HMENU)0x303, nullptr, nullptr);
     g_widgetsTab.btnEdit = CreateWindowExW(0, L"BUTTON", L"Edit", WS_CHILD | WS_VISIBLE | WS_TABSTOP, bx, 128, 150, 24, rt.content, (HMENU)0x304, nullptr, nullptr);
     g_widgetsTab.btnRemove = CreateWindowExW(0, L"BUTTON", L"Remove", WS_CHILD | WS_VISIBLE | WS_TABSTOP, bx, 156, 150, 24, rt.content, (HMENU)0x305, nullptr, nullptr);
+    g_widgetsTab.btnAddBuiltin = CreateWindowExW(0, L"BUTTON", L"Add Built-in...", WS_CHILD | WS_VISIBLE | WS_TABSTOP, bx, 192, 150, 24, rt.content, (HMENU)0x306, nullptr, nullptr);
     for (HWND b : {g_widgetsTab.btnUp, g_widgetsTab.btnDown, g_widgetsTab.btnAddText,
-                   g_widgetsTab.btnAddShortcut, g_widgetsTab.btnEdit, g_widgetsTab.btnRemove}) {
+                   g_widgetsTab.btnAddShortcut, g_widgetsTab.btnEdit, g_widgetsTab.btnRemove,
+                   g_widgetsTab.btnAddBuiltin}) {
         SendMessageW(b, WM_SETFONT, (WPARAM)font, TRUE);
     }
     ReloadWidgetsListbox();
@@ -769,6 +792,7 @@ void DestroyTab(int tabIndex) {
         g_widgetsTab.btnUp = g_widgetsTab.btnDown = nullptr;
         g_widgetsTab.btnAddText = g_widgetsTab.btnAddShortcut = nullptr;
         g_widgetsTab.btnEdit = g_widgetsTab.btnRemove = nullptr;
+        g_widgetsTab.btnAddBuiltin = nullptr;
     }
     if (tabIndex == kSystemTabIndex) {
         g_systemTab = SystemTabState{};
@@ -983,8 +1007,15 @@ struct PromptData {
     std::wstring title;
     std::wstring labelField;
     std::wstring contentField;
+    bool browse = false;  // shortcut prompt: offer Browse... for the target
     bool ok = false;
 };
+
+// Text boxes need their own IDs: IDOK and IDCANCEL are 1 and 2, and an edit
+// control's change notification is also WM_COMMAND with its ID.
+constexpr int kPromptLabelId = 101;
+constexpr int kPromptContentId = 102;
+constexpr int kPromptBrowseId = 103;
 
 LRESULT CALLBACK PromptProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -993,9 +1024,13 @@ LRESULT CALLBACK PromptProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)pd);
             HFONT font = UiFont();
             HWND l1 = CreateWindowExW(0, L"STATIC", pd->labelField.c_str(), WS_CHILD | WS_VISIBLE, 12, 12, 130, 20, hwnd, nullptr, nullptr, nullptr);
-            HWND e1 = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", pd->label.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 12, 34, 250, 22, hwnd, (HMENU)1, nullptr, nullptr);
+            HWND e1 = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", pd->label.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 12, 34, 250, 22, hwnd, (HMENU)kPromptLabelId, nullptr, nullptr);
             HWND l2 = CreateWindowExW(0, L"STATIC", pd->contentField.c_str(), WS_CHILD | WS_VISIBLE, 12, 66, 130, 20, hwnd, nullptr, nullptr, nullptr);
-            HWND e2 = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", pd->content.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 12, 88, 250, 22, hwnd, (HMENU)2, nullptr, nullptr);
+            HWND e2 = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", pd->content.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 12, 88, pd->browse ? 170 : 250, 22, hwnd, (HMENU)kPromptContentId, nullptr, nullptr);
+            if (pd->browse) {
+                HWND bb = CreateWindowExW(0, L"BUTTON", L"Browse...", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 188, 87, 74, 24, hwnd, (HMENU)kPromptBrowseId, nullptr, nullptr);
+                SendMessageW(bb, WM_SETFONT, (WPARAM)font, TRUE);
+            }
             CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP, 108, 122, 70, 26, hwnd, (HMENU)IDOK, nullptr, nullptr);
             CreateWindowExW(0, L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 192, 122, 70, 26, hwnd, (HMENU)IDCANCEL, nullptr, nullptr);
             SendMessageW(e1, WM_SETFONT, (WPARAM)font, TRUE);
@@ -1005,11 +1040,36 @@ LRESULT CALLBACK PromptProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_COMMAND: {
+            // Only real button clicks; ignore edit-box change notifications.
+            if (HIWORD(wp) != BN_CLICKED) return 0;
+            if (LOWORD(wp) == kPromptBrowseId) {
+                wchar_t file[MAX_PATH] = {};
+                OPENFILENAMEW ofn{};
+                ofn.lStructSize = sizeof(ofn);
+                ofn.hwndOwner = hwnd;
+                ofn.lpstrFilter = L"Apps and shortcuts (*.exe;*.lnk;*.url;*.bat;*.cmd)\0*.exe;*.lnk;*.url;*.bat;*.cmd\0All files (*.*)\0*.*\0";
+                ofn.lpstrFile = file;
+                ofn.nMaxFile = MAX_PATH;
+                ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_NODEREFERENCELINKS;
+                if (GetOpenFileNameW(&ofn)) {
+                    SetDlgItemTextW(hwnd, kPromptContentId, file);
+                    // Fill an empty label with the file name, without extension.
+                    if (GetWindowTextLengthW(GetDlgItem(hwnd, kPromptLabelId)) == 0) {
+                        std::wstring name = file;
+                        size_t slash = name.find_last_of(L"\\/");
+                        if (slash != std::wstring::npos) name = name.substr(slash + 1);
+                        size_t dot = name.find_last_of(L'.');
+                        if (dot != std::wstring::npos && dot > 0) name = name.substr(0, dot);
+                        SetDlgItemTextW(hwnd, kPromptLabelId, name.c_str());
+                    }
+                }
+                return 0;
+            }
             if (LOWORD(wp) == IDOK) {
                 PromptData* pd = (PromptData*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
                 wchar_t buf[2048];
-                GetDlgItemTextW(hwnd, 1, buf, 2048); pd->label = buf;
-                GetDlgItemTextW(hwnd, 2, buf, 2048); pd->content = buf;
+                GetDlgItemTextW(hwnd, kPromptLabelId, buf, 2048); pd->label = buf;
+                GetDlgItemTextW(hwnd, kPromptContentId, buf, 2048); pd->content = buf;
                 pd->ok = true;
                 DestroyWindow(hwnd);
                 return 0;
@@ -1026,7 +1086,7 @@ LRESULT CALLBACK PromptProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 bool PromptCustomWidget(HINSTANCE hInst, HWND owner, const std::wstring& title,
                         const std::wstring& labelField, const std::wstring& contentField,
-                        std::wstring& label, std::wstring& content) {
+                        std::wstring& label, std::wstring& content, bool browse) {
     static bool registered = false;
     if (!registered) {
         WNDCLASSEXW wc{};
@@ -1041,7 +1101,7 @@ bool PromptCustomWidget(HINSTANCE hInst, HWND owner, const std::wstring& title,
     }
     PromptData pd;
     pd.title = title; pd.labelField = labelField; pd.contentField = contentField;
-    pd.label = label; pd.content = content;
+    pd.label = label; pd.content = content; pd.browse = browse;
     HWND dlg = CreateWindowExW(WS_EX_DLGMODALFRAME, L"DynamicIslandPrompt", title.c_str(),
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT, CW_USEDEFAULT, 290, 190,
         owner, nullptr, hInst, &pd);
@@ -1172,7 +1232,7 @@ LRESULT CALLBACK DlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 ApplySettings();
                 return 0;
             }
-            if (LOWORD(wp) >= 0x300 && LOWORD(wp) <= 0x305) {  // Widgets tab buttons
+            if (LOWORD(wp) >= 0x300 && LOWORD(wp) <= 0x306 && HIWORD(wp) == BN_CLICKED) {  // Widgets tab buttons
                 HandleWidgetsButton(LOWORD(wp), hwnd);
                 return 0;
             }

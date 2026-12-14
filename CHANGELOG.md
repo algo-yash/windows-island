@@ -4,6 +4,12 @@ All notable changes, enhancements, and bug fixes for **Dynamic Island for Window
 
 ---
 
+## [1.5.2] — 2026-12-14
+
+- Widgets: adding a text or shortcut widget works again. The Add/Edit window closed as soon as you typed, because its text boxes shared IDs with OK and Cancel.
+- Widgets: new **Add Built-in...** button brings back Calendar, Weather, Hardware Monitor or File Tray after you remove them.
+- Widgets: shortcut widgets have a **Browse...** button to pick any app (.exe), shortcut (.lnk) or file; the label fills in from the file name.
+
 ## [1.5.1] — 2026-12-11
 
 - The island's right-click menu now has **Settings...**, which opens the app's Settings window. It used to show "Open Windhawk settings", which did nothing.
